@@ -1,0 +1,132 @@
+@import 'tailwindcss';
+
+/* Dark variant keys off data-mode on <html>. */
+@custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-highlight: var(--highlight);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
+  --radius-theme: var(--radius);
+}
+
+/*
+ * Design tokens: the Cloud direction (soft modern: large radii, violet accent, coral and teal in charts),
+ * light and dark. Mode is set on <html data-mode> by ThemeProvider.
+ */
+/* Shared tokens. */
+:root {
+  --font-body: 'Onest', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Onest', ui-sans-serif, system-ui, sans-serif;
+  --radius: 22px;
+  --pad: 1.5rem;
+  --gap: 1.25rem;
+  --hero-size: clamp(2.75rem, 6vw, 4.5rem);
+  --hero-weight: 600;
+  --hero-tracking: -0.035em;
+  --heading-weight: 600;
+  --row-pad: 0.7rem;
+  --num-features: 'tnum' 1;
+}
+[data-mode='light'] {
+  color-scheme: light;
+  --background: #f3f2fa;
+  --foreground: #1e1b33;
+  --card: #ffffff;
+  --card-foreground: #1e1b33;
+  --muted: #ebe9f7;
+  --muted-foreground: #5d5b77;
+  --border: #e1dff1;
+  --highlight: #dbe8fb;
+  --card-border: transparent;
+  --shadow-card: 0 1px 2px rgb(60 50 140 / 0.06), 0 12px 32px -12px rgb(60 50 140 / 0.18);
+  --primary: #5b4fe0;
+  --primary-foreground: #ffffff;
+  --positive: #14804a;
+  --negative: #c23a55;
+  --ring: #5b4fe0;
+  --chart-1: #5b4fe0;
+  --chart-2: #f07a5a;
+  --chart-3: #2fae9c;
+  --chart-4: #eaa62c;
+  --chart-5: #e26ba8;
+  --chart-6: #4f9be0;
+  --chart-7: #7fb84a;
+  --chart-8: #9b7bd8;
+  --chart-9: #9d9bb8;
+}
+[data-mode='dark'] {
+  color-scheme: dark;
+  --background: #13112a;
+  --foreground: #ecebfb;
+  --card: #1d1a38;
+  --card-foreground: #ecebfb;
+  --muted: #292552;
+  --muted-foreground: #aaa7c9;
+  --border: #2d2a52;
+  --highlight: #1f3d63;
+  --card-border: transparent;
+  --shadow-card: 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --primary: #9c93ff;
+  --primary-foreground: #12102a;
+  --positive: #5fd59a;
+  --negative: #ff8ca3;
+  --ring: #9c93ff;
+  --chart-1: #9c93ff;
+  --chart-2: #ff9a7d;
+  --chart-3: #5ed4c2;
+  --chart-4: #ffcb66;
+  --chart-5: #ff8fc1;
+  --chart-6: #78b8ff;
+  --chart-7: #a9e07a;
+  --chart-8: #b99cf2;
+  --chart-9: #7c79a3;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-body);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: var(--heading-weight);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: var(--num-features);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

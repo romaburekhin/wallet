@@ -1,0 +1,6 @@
+{
+ "securities": {
+  "columns": ["SECID", "FACEVALUE", "FACEUNIT", "CURRENCYID"],
+  "data": [["GAZP", 5, "SUR", "SUR"]]
+ }
+}

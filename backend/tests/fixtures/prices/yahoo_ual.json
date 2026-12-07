@@ -1,0 +1,39 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "USD",
+          "symbol": "UAL",
+          "exchangeName": "NMS",
+          "instrumentType": "EQUITY",
+          "fullExchangeName": "NasdaqGS",
+          "regularMarketPrice": 105.5,
+          "gmtoffset": -18000,
+          "timezone": "EST",
+          "exchangeTimezoneName": "America/New_York",
+          "dataGranularity": "1d",
+          "range": ""
+        },
+        "timestamp": [1795098600, 1795185000, 1795444200, 1795530600, 1795617000, 1795703400, 1795789800],
+        "indicators": {
+          "quote": [
+            {
+              "close": [101.25, 102.5, 103.125, 104.0, 104.75, null, 105.5],
+              "open": [101.0, 101.5, 102.5, 103.0, 104.0, null, 104.75],
+              "high": [102.0, 103.0, 104.0, 104.5, 105.0, null, 106.0],
+              "low": [100.5, 101.0, 102.0, 102.5, 103.5, null, 104.5],
+              "volume": [1000, 1100, 1200, 1300, 1400, null, 500]
+            }
+          ],
+          "adjclose": [
+            {
+              "adjclose": [101.25, 102.5, 103.125, 104.0, 104.75, null, 105.5]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

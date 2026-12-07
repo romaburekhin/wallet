@@ -1,0 +1,4255 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Wallet API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/db": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health Db",
+        "operationId": "health_db",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/currencies": {
+      "get": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "List Currencies",
+        "operationId": "list_currencies",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CurrencyRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Currencies"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/instruments": {
+      "get": {
+        "tags": [
+          "instruments"
+        ],
+        "summary": "List Instruments",
+        "operationId": "list_instruments",
+        "parameters": [
+          {
+            "name": "asset_class",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssetClass"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Class"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstrumentRead"
+                  },
+                  "title": "Response List Instruments"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "instruments"
+        ],
+        "summary": "Create Instrument",
+        "operationId": "create_instrument",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstrumentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/instruments/price-source-suggestion": {
+      "post": {
+        "tags": [
+          "instruments"
+        ],
+        "summary": "Suggest Price Source",
+        "description": "Where this instrument's price can come from (MOEX / CoinGecko / Yahoo / manual). Read-only:\nnothing is saved. 502 when the lookup source is not answering.",
+        "operationId": "suggest_price_source",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceSourceSuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceSourceSuggestion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/instruments/{instrument_id}": {
+      "get": {
+        "tags": [
+          "instruments"
+        ],
+        "summary": "Get Instrument",
+        "operationId": "get_instrument",
+        "parameters": [
+          {
+            "name": "instrument_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Instrument Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "instruments"
+        ],
+        "summary": "Update Instrument",
+        "description": "Edit name, ticker/ISIN, currency, price source. 409 on a duplicate (ticker, ccy) or\n(price_source, external_id). See InstrumentUpdate for what a currency change does.",
+        "operationId": "update_instrument",
+        "parameters": [
+          {
+            "name": "instrument_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Instrument Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstrumentUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/positions": {
+      "get": {
+        "tags": [
+          "positions"
+        ],
+        "summary": "List Positions",
+        "operationId": "list_positions",
+        "parameters": [
+          {
+            "name": "asset_class",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssetClass"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Class"
+            }
+          },
+          {
+            "name": "include_archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Archived"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PositionRead"
+                  },
+                  "title": "Response List Positions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "positions"
+        ],
+        "summary": "Create Position",
+        "operationId": "create_position",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PositionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/positions/{position_id}": {
+      "get": {
+        "tags": [
+          "positions"
+        ],
+        "summary": "Get Position",
+        "operationId": "get_position",
+        "parameters": [
+          {
+            "name": "position_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Position Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "positions"
+        ],
+        "summary": "Update Position",
+        "description": "Archive a position with `{\"is_active\": false}`; positions are never hard-deleted.",
+        "operationId": "update_position",
+        "parameters": [
+          {
+            "name": "position_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Position Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PositionUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snapshots": {
+      "get": {
+        "tags": [
+          "snapshots"
+        ],
+        "summary": "List Snapshots",
+        "description": "All snapshots, newest first, with computed totals.",
+        "operationId": "list_snapshots",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SnapshotSummary"
+                  },
+                  "type": "array",
+                  "title": "Response List Snapshots"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "snapshots"
+        ],
+        "summary": "Create Snapshot",
+        "description": "Start a check-in: a draft copied from the latest final snapshot.\n\nEvery active position gets an item (positions missing from the previous snapshot start\nat zero). FX rates for the new date: rates already stored for that date are kept; missing\nones are fetched from the Central Bank of Russia (source cbr); if the CBR is unreachable\nor lacks a currency, the latest known rate is copied (source manual). Creating a week\nnever fails because the network is down.\n409 if a snapshot for that date exists, if another draft exists (at most one draft at a\ntime), or if the date is not after the latest final snapshot.",
+        "operationId": "create_snapshot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snapshots/{snapshot_id}": {
+      "get": {
+        "tags": [
+          "snapshots"
+        ],
+        "summary": "Get Snapshot",
+        "operationId": "get_snapshot",
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Snapshot Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "snapshots"
+        ],
+        "summary": "Update Snapshot",
+        "description": "Change a check-in draft's date or note.\n\nA new date gets FX rates the same way create does (rates already stored for that date\nare kept; missing ones come from the CBR, else the latest known rate is copied), and\nevery row is revalued at the new date's rates. Rates stored for the old date stay.\n409 if the snapshot is final or a reopened week, if another snapshot has that date, or\nif the date is not after the latest final snapshot.",
+        "operationId": "update_snapshot",
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Snapshot Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "snapshots"
+        ],
+        "summary": "Delete Snapshot",
+        "description": "Discard a draft or delete a final snapshot.\n\nA new week's draft is deleted. A reopened final snapshot is restored to how it was when\nit was last finalized (the edit is cancelled and logged; the week stays). A final snapshot\nis deleted for good, with its rows and its revision log; FX rates for the date stay.",
+        "operationId": "delete_snapshot",
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Snapshot Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snapshots/{snapshot_id}/items": {
+      "put": {
+        "tags": [
+          "snapshots"
+        ],
+        "summary": "Upsert Snapshot Items",
+        "description": "Bulk upsert of check-in rows, keyed by position_id. Drafts only (409 otherwise).\n\n422 if a row has the wrong fields for its class (see SnapshotItemInput), if a liability\nvalue is positive, or if there is no FX rate for the item currency on the snapshot date.",
+        "operationId": "upsert_snapshot_items",
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Snapshot Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SnapshotItemInput"
+                },
+                "minItems": 1,
+                "title": "Items"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snapshots/{snapshot_id}/items/{position_id}": {
+      "delete": {
+        "tags": [
+          "snapshots"
+        ],
+        "summary": "Delete Snapshot Item",
+        "description": "Remove a position from a draft (e.g. sold). Drafts only (409 otherwise).",
+        "operationId": "delete_snapshot_item",
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Snapshot Id"
+            }
+          },
+          {
+            "name": "position_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Position Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snapshots/{snapshot_id}/finalize": {
+      "post": {
+        "tags": [
+          "snapshots"
+        ],
+        "summary": "Finalize Snapshot",
+        "description": "Draft -> final. Issues are warnings and don't block. 409 if not a draft.",
+        "operationId": "finalize_snapshot",
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Snapshot Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snapshots/{snapshot_id}/reopen": {
+      "post": {
+        "tags": [
+          "snapshots"
+        ],
+        "summary": "Reopen Snapshot",
+        "description": "Final -> draft, logging the reason and the items before the edit (snapshot_revisions).\n\n409 if it is not final, if another draft exists, or if it is a per-asset-class legacy\nsnapshot (no positions to edit).",
+        "operationId": "reopen_snapshot",
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Snapshot Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotReopen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snapshots/{snapshot_id}/prices/refresh": {
+      "post": {
+        "tags": [
+          "snapshots"
+        ],
+        "summary": "Refresh Snapshot Prices",
+        "description": "Fetch prices for the draft's date and write them to its priced rows. Rows typed by hand\n(price_origin manual) and instruments without a source are skipped unless listed in\nposition_ids. Per-row results in `rows`; one source failing never fails the request.\n404 unknown snapshot, 409 not a draft.",
+        "operationId": "refresh_snapshot_prices",
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Snapshot Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PriceRefreshRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceRefreshResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fx-rates": {
+      "get": {
+        "tags": [
+          "fx-rates"
+        ],
+        "summary": "List Fx Rates",
+        "description": "Rates stored for exactly this date (the base currency is implicit and not listed).",
+        "operationId": "list_fx_rates",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FxRateRead"
+                  },
+                  "title": "Response List Fx Rates"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fx-rates/series": {
+      "get": {
+        "tags": [
+          "fx-rates"
+        ],
+        "summary": "Fx Rate Series",
+        "description": "One rate of `ccy` for every snapshot date (final and draft), oldest first, so the\ndashboard can show values in that currency.\n\nDates without a stored rate are backfilled from the CBR and stored (source cbr). The\nbackfill has a total time budget and stops at the first CBR failure; dates it didn't\nreach are retried on the next call. A date still without a rate uses the nearest earlier\nstored rate, else the nearest later one, and is not stored: its `rate_date` then differs\nfrom `date` (an approximate point). Empty list if the currency has no rate at all.\n422 for the base currency or an unknown currency.",
+        "operationId": "fx_rate_series",
+        "parameters": [
+          {
+            "name": "ccy",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3,
+              "pattern": "^[A-Z]{3}$",
+              "title": "Ccy"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FxRatePoint"
+                  },
+                  "title": "Response Fx Rate Series"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fx-rates/{date}": {
+      "put": {
+        "tags": [
+          "fx-rates"
+        ],
+        "summary": "Put Fx Rates",
+        "description": "Upsert manual rates for a date and recompute value_base of the draft on that date.\n\n422 for the base currency. 409 if a final snapshot exists on that date (its items keep\ntheir own copy of the rate; reopen it first).",
+        "operationId": "put_fx_rates",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FxRateInput"
+                },
+                "minItems": 1,
+                "title": "Rates"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FxRateRead"
+                  },
+                  "title": "Response Put Fx Rates"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fx-rates/{date}/refresh": {
+      "post": {
+        "tags": [
+          "fx-rates"
+        ],
+        "summary": "Refresh Fx Rates",
+        "description": "Fetch the official CBR rates for this date for every non-base currency, overwrite the\nstored rates (source cbr), recompute the draft on that date, and return all rates for\nthe date. All or nothing: 502 if the CBR is unreachable or lacks one of our currencies.\n409 if a final snapshot exists on that date.",
+        "operationId": "refresh_fx_rates",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FxRateRead"
+                  },
+                  "title": "Response Refresh Fx Rates"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history/by-asset-class": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "History By Asset Class",
+        "description": "Final snapshots only, oldest first, for the per-class dynamics chart.",
+        "operationId": "history_by_asset_class",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssetClassHistoryPoint"
+                  },
+                  "type": "array",
+                  "title": "Response History By Asset Class"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history/invest-portfolio": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "History Invest Portfolio",
+        "description": "The investment portfolio over time, oldest first: weekly check-ins plus manual monthly\nfacts for the months before the app.",
+        "operationId": "history_invest_portfolio",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvestPortfolioPoint"
+                  },
+                  "type": "array",
+                  "title": "Response History Invest Portfolio"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history/invest-by-asset": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "History Invest By Asset",
+        "description": "The investment portfolio per asset for every position-level final week, oldest first.",
+        "operationId": "history_invest_by_asset",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestAssetHistory"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plans": {
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "List Plans",
+        "description": "All plans, oldest year first.",
+        "operationId": "list_plans",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Plans"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plans/{year}": {
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Get Plan",
+        "description": "404 when there is no plan for that year.",
+        "operationId": "get_plan",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Put Plan",
+        "description": "Create the year's plan or replace its parameters; month inputs are kept.",
+        "operationId": "put_plan",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Delete Plan",
+        "description": "Delete the plan and its month inputs. 404 when there is none.",
+        "operationId": "delete_plan",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plans/{year}/months/{month}": {
+      "put": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Put Plan Month",
+        "description": "Replace one month's inputs; returns the recomputed year (one month moves all later ones).",
+        "operationId": "put_plan_month",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanMonthUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanVsActual"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plans/{year}/plan-vs-actual": {
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Get Plan Vs Actual",
+        "description": "The 12 months of the planned path with the actual values. 404 when there is no plan.",
+        "operationId": "get_plan_vs_actual",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanVsActual"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plans/{year}/interest-summary": {
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Get Interest Summary",
+        "description": "Interest received by category and month. Works without a plan for that year.",
+        "operationId": "get_interest_summary",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/income-categories": {
+      "get": {
+        "tags": [
+          "interest"
+        ],
+        "summary": "List Income Categories",
+        "description": "All income categories, by name.",
+        "operationId": "list_income_categories",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IncomeCategoryRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Income Categories"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "interest"
+        ],
+        "summary": "Create Income Category",
+        "description": "409 when the name exists (case-insensitive); 422 when the currency is unknown.",
+        "operationId": "create_income_category",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncomeCategoryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomeCategoryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/interest-entries": {
+      "get": {
+        "tags": [
+          "interest"
+        ],
+        "summary": "List Interest Entries",
+        "description": "Entries dated in the year (and month, when given), by date then id.",
+        "operationId": "list_interest_entries",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 12,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InterestEntryRead"
+                  },
+                  "title": "Response List Interest Entries"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "interest"
+        ],
+        "summary": "Create Interest Entry",
+        "description": "422 per InterestEntryWrite.",
+        "operationId": "create_interest_entry",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterestEntryWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestEntryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/interest-entries/suggested-rate": {
+      "get": {
+        "tags": [
+          "interest"
+        ],
+        "summary": "Get Suggested Rate",
+        "description": "The rate to prefill for a new entry. 404 when nothing is found; 422 for the base currency.",
+        "operationId": "get_suggested_rate",
+        "parameters": [
+          {
+            "name": "ccy",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3,
+              "pattern": "^[A-Z]{3}$",
+              "title": "Ccy"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedRate"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/interest-entries/{entry_id}": {
+      "put": {
+        "tags": [
+          "interest"
+        ],
+        "summary": "Update Interest Entry",
+        "description": "Full replace. 404 unknown id; 422 per InterestEntryWrite.",
+        "operationId": "update_interest_entry",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterestEntryWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterestEntryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "interest"
+        ],
+        "summary": "Delete Interest Entry",
+        "description": "404 unknown id.",
+        "operationId": "delete_interest_entry",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/institutions/rename": {
+      "post": {
+        "tags": [
+          "institutions"
+        ],
+        "summary": "Rename Institution",
+        "description": "Rename (or merge) a bank across all positions. 404 unknown bank, 409 on a collision.",
+        "operationId": "rename_institution",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstitutionRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstitutionRenameResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app-state": {
+      "get": {
+        "tags": [
+          "app-state"
+        ],
+        "summary": "Get App State",
+        "description": "The database's data mode: `demo` shows the \"Remove demo data\" banner.",
+        "operationId": "get_app_state",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppStateRead"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo": {
+      "delete": {
+        "tags": [
+          "app-state"
+        ],
+        "summary": "Remove Demo",
+        "description": "Deletes all data and leaves demo mode for good. Only in mode `demo`; otherwise 409.",
+        "operationId": "remove_demo",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The database is not in demo mode"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AppStateRead": {
+        "properties": {
+          "data_mode": {
+            "$ref": "#/components/schemas/DataMode"
+          },
+          "demo_seeded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demo Seeded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_mode",
+          "demo_seeded_at"
+        ],
+        "title": "AppStateRead"
+      },
+      "AssetClass": {
+        "type": "string",
+        "enum": [
+          "bank_cash",
+          "cash",
+          "deposit",
+          "receivable",
+          "liability",
+          "share",
+          "bond",
+          "fund",
+          "crypto"
+        ],
+        "title": "AssetClass"
+      },
+      "AssetClassHistoryPoint": {
+        "properties": {
+          "snapshot_id": {
+            "type": "integer",
+            "title": "Snapshot Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "by_asset_class": {
+            "items": {
+              "$ref": "#/components/schemas/AssetClassTotal"
+            },
+            "type": "array",
+            "title": "By Asset Class"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_id",
+          "date",
+          "by_asset_class"
+        ],
+        "title": "AssetClassHistoryPoint"
+      },
+      "AssetClassTotal": {
+        "properties": {
+          "asset_class": {
+            "$ref": "#/components/schemas/AssetClass"
+          },
+          "value_base": {
+            "type": "string",
+            "title": "Value Base"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_class",
+          "value_base"
+        ],
+        "title": "AssetClassTotal"
+      },
+      "CurrencyRead": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_base": {
+            "type": "boolean",
+            "title": "Is Base"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "is_base"
+        ],
+        "title": "CurrencyRead"
+      },
+      "CurrencyTotal": {
+        "properties": {
+          "ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Ccy"
+          },
+          "value_ccy": {
+            "type": "string",
+            "title": "Value Ccy"
+          },
+          "value_base": {
+            "type": "string",
+            "title": "Value Base"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ccy",
+          "value_ccy",
+          "value_base"
+        ],
+        "title": "CurrencyTotal"
+      },
+      "DataMode": {
+        "type": "string",
+        "enum": [
+          "fresh",
+          "demo",
+          "own"
+        ],
+        "title": "DataMode",
+        "description": "What the database holds (phase 7). Only a `fresh` database is ever seeded with demo data,\nand only a `demo` one can be wiped from the interface."
+      },
+      "FactSource": {
+        "type": "string",
+        "enum": [
+          "manual",
+          "snapshot"
+        ],
+        "title": "FactSource",
+        "description": "Where a month's actual portfolio value in plan vs actual comes from."
+      },
+      "FxRateInput": {
+        "properties": {
+          "ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Ccy"
+          },
+          "rate_to_base": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Rate To Base"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ccy",
+          "rate_to_base"
+        ],
+        "title": "FxRateInput"
+      },
+      "FxRatePoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "rate_to_base": {
+            "type": "string",
+            "title": "Rate To Base"
+          },
+          "rate_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Rate Date"
+          },
+          "source": {
+            "$ref": "#/components/schemas/FxSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "rate_to_base",
+          "rate_date",
+          "source"
+        ],
+        "title": "FxRatePoint"
+      },
+      "FxRateRead": {
+        "properties": {
+          "ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Ccy"
+          },
+          "rate_to_base": {
+            "type": "string",
+            "title": "Rate To Base"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "source": {
+            "$ref": "#/components/schemas/FxSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ccy",
+          "rate_to_base",
+          "date",
+          "source"
+        ],
+        "title": "FxRateRead"
+      },
+      "FxSource": {
+        "type": "string",
+        "enum": [
+          "cbr",
+          "manual",
+          "legacy_import"
+        ],
+        "title": "FxSource"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "Health"
+      },
+      "IncomeCategoryCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "default_ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Default Ccy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "default_ccy"
+        ],
+        "title": "IncomeCategoryCreate"
+      },
+      "IncomeCategoryRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "default_ccy": {
+            "type": "string",
+            "title": "Default Ccy"
+          },
+          "entry_count": {
+            "type": "integer",
+            "title": "Entry Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "default_ccy",
+          "entry_count"
+        ],
+        "title": "IncomeCategoryRead"
+      },
+      "InstitutionRename": {
+        "properties": {
+          "from_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "From Name"
+          },
+          "to_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "To Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_name",
+          "to_name"
+        ],
+        "title": "InstitutionRename",
+        "description": "Rename a bank / broker everywhere: every position whose `institution` equals `from_name`\n(exact match after trimming) gets `to_name` (trimmed). Renaming onto an existing bank merges\nthem. 409 when a position would collide with another on (name, institution, ccy); nothing is\nwritten then. 404 when no position has `from_name`."
+      },
+      "InstitutionRenameResult": {
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "updated"
+        ],
+        "title": "InstitutionRenameResult"
+      },
+      "InstrumentCreate": {
+        "properties": {
+          "asset_class": {
+            "$ref": "#/components/schemas/AssetClass"
+          },
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Ccy"
+          },
+          "face_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Face Value"
+          },
+          "price_source": {
+            "$ref": "#/components/schemas/PriceSource",
+            "default": "manual"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_class",
+          "ticker",
+          "name",
+          "ccy"
+        ],
+        "title": "InstrumentCreate"
+      },
+      "InstrumentRead": {
+        "properties": {
+          "asset_class": {
+            "$ref": "#/components/schemas/AssetClass"
+          },
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Ccy"
+          },
+          "face_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Face Value"
+          },
+          "price_source": {
+            "$ref": "#/components/schemas/PriceSource",
+            "default": "manual"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_class",
+          "ticker",
+          "name",
+          "ccy",
+          "id"
+        ],
+        "title": "InstrumentRead"
+      },
+      "InstrumentUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "ccy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3,
+                "minLength": 3,
+                "pattern": "^[A-Z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ccy"
+          },
+          "face_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Face Value"
+          },
+          "price_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          }
+        },
+        "type": "object",
+        "title": "InstrumentUpdate",
+        "description": "Partial update: only fields that are sent are changed.\n\nChanging `ccy` also changes the currency of every position on this instrument from now\non (past snapshot items keep theirs) and of their rows in the open check-in draft."
+      },
+      "InterestEntryRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "category_id": {
+            "type": "integer",
+            "title": "Category Id"
+          },
+          "category_name": {
+            "type": "string",
+            "title": "Category Name"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "ccy": {
+            "type": "string",
+            "title": "Ccy"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "value_base": {
+            "type": "string",
+            "title": "Value Base"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "category_id",
+          "category_name",
+          "amount",
+          "ccy",
+          "rate",
+          "value_base",
+          "note"
+        ],
+        "title": "InterestEntryRead"
+      },
+      "InterestEntryWrite": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "category_id": {
+            "type": "integer",
+            "title": "Category Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Ccy"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "category_id",
+          "amount",
+          "ccy"
+        ],
+        "title": "InterestEntryWrite",
+        "description": "Create or full replace of one payout.\n\n422 when: the currency is foreign and `rate` is null; the currency is the base currency and\n`rate` is set; the category or the currency is unknown."
+      },
+      "InterestSummary": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/InterestSummaryRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "month_totals": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Month Totals"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "rows",
+          "month_totals",
+          "total"
+        ],
+        "title": "InterestSummary",
+        "description": "Interest received by category for one year. Only categories with entries in that year;\nrows sorted by `total` descending, then by name."
+      },
+      "InterestSummaryRow": {
+        "properties": {
+          "category_id": {
+            "type": "integer",
+            "title": "Category Id"
+          },
+          "category_name": {
+            "type": "string",
+            "title": "Category Name"
+          },
+          "months": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Months"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "category_name",
+          "months",
+          "total"
+        ],
+        "title": "InterestSummaryRow"
+      },
+      "InvestAsset": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "asset_class": {
+            "$ref": "#/components/schemas/AssetClass"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "ticker",
+          "asset_class"
+        ],
+        "title": "InvestAsset",
+        "description": "One asset of the investment portfolio: an instrument (every position on it, across\ninstitutions, grouped by the position's current instrument) or, for a position without an\ninstrument (deposits, cash), that single position."
+      },
+      "InvestAssetHistory": {
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/InvestAsset"
+            },
+            "type": "array",
+            "title": "Assets"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/InvestAssetWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assets",
+          "weeks"
+        ],
+        "title": "InvestAssetHistory"
+      },
+      "InvestAssetValue": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "asset_class": {
+            "$ref": "#/components/schemas/AssetClass"
+          },
+          "value_base": {
+            "type": "string",
+            "title": "Value Base"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "asset_class",
+          "value_base"
+        ],
+        "title": "InvestAssetValue"
+      },
+      "InvestAssetWeek": {
+        "properties": {
+          "snapshot_id": {
+            "type": "integer",
+            "title": "Snapshot Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/InvestAssetValue"
+            },
+            "type": "array",
+            "title": "Assets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_id",
+          "date",
+          "assets"
+        ],
+        "title": "InvestAssetWeek"
+      },
+      "InvestPortfolioPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "value_base": {
+            "type": "string",
+            "title": "Value Base"
+          },
+          "source": {
+            "$ref": "#/components/schemas/FactSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "value_base",
+          "source"
+        ],
+        "title": "InvestPortfolioPoint",
+        "description": "One point of the investment-portfolio line, value in the base currency."
+      },
+      "PlanMonthRow": {
+        "properties": {
+          "month": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Month"
+          },
+          "plan_start": {
+            "type": "string",
+            "title": "Plan Start"
+          },
+          "contribution": {
+            "type": "string",
+            "title": "Contribution"
+          },
+          "contribution_overridden": {
+            "type": "boolean",
+            "title": "Contribution Overridden"
+          },
+          "plan_interest": {
+            "type": "string",
+            "title": "Plan Interest"
+          },
+          "plan_end": {
+            "type": "string",
+            "title": "Plan End"
+          },
+          "portfolio_fact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Fact"
+          },
+          "portfolio_fact_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fact_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Date"
+          },
+          "portfolio_diff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Diff"
+          },
+          "interest_fact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interest Fact"
+          },
+          "interest_diff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interest Diff"
+          },
+          "annualized_yield": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annualized Yield"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "plan_start",
+          "contribution",
+          "contribution_overridden",
+          "plan_interest",
+          "plan_end",
+          "portfolio_fact",
+          "portfolio_fact_source",
+          "fact_date",
+          "portfolio_diff",
+          "interest_fact",
+          "interest_diff",
+          "annualized_yield"
+        ],
+        "title": "PlanMonthRow"
+      },
+      "PlanMonthUpdate": {
+        "properties": {
+          "contribution": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution"
+          },
+          "portfolio_fact": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Fact"
+          }
+        },
+        "type": "object",
+        "title": "PlanMonthUpdate",
+        "description": "Full replace of one month's inputs: send all of them, null clears a value. Interest\nreceived is not an input: it is the sum of the month's interest entries."
+      },
+      "PlanParams": {
+        "properties": {
+          "start_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Start Value"
+          },
+          "annual_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Annual Rate"
+          },
+          "tax_factor": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tax Factor"
+          },
+          "monthly_contribution": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Monthly Contribution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_value",
+          "annual_rate",
+          "tax_factor",
+          "monthly_contribution"
+        ],
+        "title": "PlanParams",
+        "description": "A year's plan, as in the `Invest portfolio` / `2027` sheets.\n\nMonth m: start(1) = start_value, start(m) = end(m-1);\ninterest(m) = start(m) * annual_rate / 12 * tax_factor;\nend(m) = start(m) + contribution(m) + interest(m)."
+      },
+      "PlanRead": {
+        "properties": {
+          "start_value": {
+            "type": "string",
+            "title": "Start Value"
+          },
+          "annual_rate": {
+            "type": "string",
+            "title": "Annual Rate"
+          },
+          "tax_factor": {
+            "type": "string",
+            "title": "Tax Factor"
+          },
+          "monthly_contribution": {
+            "type": "string",
+            "title": "Monthly Contribution"
+          },
+          "year": {
+            "type": "integer",
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Year"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_value",
+          "annual_rate",
+          "tax_factor",
+          "monthly_contribution",
+          "year"
+        ],
+        "title": "PlanRead"
+      },
+      "PlanVsActual": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PlanRead"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/PlanMonthRow"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "total_contributions": {
+            "type": "string",
+            "title": "Total Contributions"
+          },
+          "total_plan_interest": {
+            "type": "string",
+            "title": "Total Plan Interest"
+          },
+          "total_interest_fact": {
+            "type": "string",
+            "title": "Total Interest Fact"
+          },
+          "latest_fact_month": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 12.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Fact Month"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "months",
+          "total_contributions",
+          "total_plan_interest",
+          "total_interest_fact",
+          "latest_fact_month"
+        ],
+        "title": "PlanVsActual"
+      },
+      "PositionCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "asset_class": {
+            "$ref": "#/components/schemas/AssetClass"
+          },
+          "ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Ccy"
+          },
+          "institution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution"
+          },
+          "instrument_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument Id"
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterparty"
+          },
+          "in_invest_portfolio": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Invest Portfolio"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "asset_class",
+          "ccy"
+        ],
+        "title": "PositionCreate"
+      },
+      "PositionRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "asset_class": {
+            "$ref": "#/components/schemas/AssetClass"
+          },
+          "ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Ccy"
+          },
+          "institution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution"
+          },
+          "instrument_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument Id"
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterparty"
+          },
+          "in_invest_portfolio": {
+            "type": "boolean",
+            "title": "In Invest Portfolio",
+            "default": false
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "asset_class",
+          "ccy",
+          "id",
+          "is_active",
+          "created_at"
+        ],
+        "title": "PositionRead"
+      },
+      "PositionUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "asset_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ccy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3,
+                "minLength": 3,
+                "pattern": "^[A-Z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ccy"
+          },
+          "institution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution"
+          },
+          "instrument_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument Id"
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterparty"
+          },
+          "in_invest_portfolio": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Invest Portfolio"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "title": "PositionUpdate",
+        "description": "Partial update: only fields that are sent are changed.\n\n`asset_class` reclassifies the position from now on; past snapshot items keep their class.\n`ccy` changes the currency from now on (past snapshot items keep theirs); it is meant for\nfixing a wrong currency label, so the open check-in draft's row keeps its number and is\nrevalued at the new currency's rate. Securities and crypto take their currency from the\ninstrument: changing `ccy` here for them is a 422 (PATCH the instrument instead)."
+      },
+      "PriceOrigin": {
+        "type": "string",
+        "enum": [
+          "carried",
+          "manual",
+          "moex",
+          "coingecko",
+          "yahoo",
+          "face_value"
+        ],
+        "title": "PriceOrigin",
+        "description": "Where a check-in row's price came from (phase 5)."
+      },
+      "PriceRefreshRequest": {
+        "properties": {
+          "position_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Ids"
+          }
+        },
+        "type": "object",
+        "title": "PriceRefreshRequest",
+        "description": "Body of POST /api/snapshots/{id}/prices/refresh (phase 5)."
+      },
+      "PriceRefreshResult": {
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotDetail"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PriceRefreshRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot",
+          "rows"
+        ],
+        "title": "PriceRefreshResult",
+        "description": "Rules: a quote must be in the row's currency; a RUB quote for a non-RUB row is converted\nwith the row's own fx_rate (price / fx_rate, half-up to 8 places); any other mismatch fails\nthe row. A MOEX bond with no trade in the 14-day window is valued at its MOEX face value\n(origin face_value). Quotes are cached per (instrument, snapshot date, source). One source\nfailing never blocks the others; per-row failures keep the stored price."
+      },
+      "PriceRefreshRow": {
+        "properties": {
+          "position_id": {
+            "type": "integer",
+            "title": "Position Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PriceRefreshStatus"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position_id",
+          "status",
+          "source",
+          "price",
+          "price_date",
+          "message"
+        ],
+        "title": "PriceRefreshRow",
+        "description": "What the refresh did to one priced row of the draft."
+      },
+      "PriceRefreshStatus": {
+        "type": "string",
+        "enum": [
+          "updated",
+          "unchanged",
+          "skipped_manual",
+          "no_source",
+          "failed"
+        ],
+        "title": "PriceRefreshStatus"
+      },
+      "PriceSource": {
+        "type": "string",
+        "enum": [
+          "moex",
+          "coingecko",
+          "yahoo",
+          "manual"
+        ],
+        "title": "PriceSource"
+      },
+      "PriceSourceSuggestion": {
+        "properties": {
+          "price_source": {
+            "$ref": "#/components/schemas/PriceSource"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "face_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Face Value"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "price_source",
+          "external_id",
+          "reason"
+        ],
+        "title": "PriceSourceSuggestion",
+        "description": "Where the price of such an instrument can come from, by the phase 5 mapping rules:\ncrypto → coingecko when the id exists on CoinGecko; bonds → moex when the ISIN (or the ticker)\nis found on MOEX, with MOEX's face value; RUB shares and funds → moex when the ticker is found\non MOEX; USD shares → yahoo with the ticker (never looked up on MOEX); anything else →\nmanual. Nothing is saved; the client applies the suggestion through the usual PATCH/POST."
+      },
+      "PriceSourceSuggestionRequest": {
+        "properties": {
+          "asset_class": {
+            "$ref": "#/components/schemas/AssetClass"
+          },
+          "ticker": {
+            "type": "string",
+            "title": "Ticker"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Ccy"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_class",
+          "ticker",
+          "ccy"
+        ],
+        "title": "PriceSourceSuggestionRequest",
+        "description": "What is known about an instrument (saved or about to be created)."
+      },
+      "SnapshotCreate": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date"
+        ],
+        "title": "SnapshotCreate",
+        "description": "Start a weekly check-in: a draft copied from the latest final snapshot."
+      },
+      "SnapshotDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SnapshotStatus"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SnapshotSource"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SnapshotTotals"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotItemRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "by_asset_class": {
+            "items": {
+              "$ref": "#/components/schemas/AssetClassTotal"
+            },
+            "type": "array",
+            "title": "By Asset Class"
+          },
+          "by_currency": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyTotal"
+            },
+            "type": "array",
+            "title": "By Currency"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "reopened": {
+            "type": "boolean",
+            "title": "Reopened"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "status",
+          "source",
+          "totals",
+          "items",
+          "by_asset_class",
+          "by_currency",
+          "issues",
+          "previous_id",
+          "reopened"
+        ],
+        "title": "SnapshotDetail"
+      },
+      "SnapshotIssue": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/SnapshotIssueCode"
+          },
+          "position_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Id"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "position_id",
+          "message"
+        ],
+        "title": "SnapshotIssue",
+        "description": "Computed on read; warnings never block finalizing."
+      },
+      "SnapshotIssueCode": {
+        "type": "string",
+        "enum": [
+          "negative_balance",
+          "large_change",
+          "missing_position",
+          "archived_position"
+        ],
+        "title": "SnapshotIssueCode"
+      },
+      "SnapshotItemInput": {
+        "properties": {
+          "position_id": {
+            "type": "integer",
+            "title": "Position Id"
+          },
+          "qty": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "value_ccy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Ccy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position_id"
+        ],
+        "title": "SnapshotItemInput",
+        "description": "One row of the check-in table.\n\nSecurities and crypto (share, bond, fund, crypto) send `qty` and `price`; the server\ncomputes value_ccy = qty x price. Every other class sends `value_ccy` (the balance).\nThe server looks up the FX rate for the snapshot date and computes value_base."
+      },
+      "SnapshotItemRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "position_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Id"
+          },
+          "position_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Name"
+          },
+          "asset_class": {
+            "$ref": "#/components/schemas/AssetClass"
+          },
+          "qty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "ccy": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Ccy"
+          },
+          "fx_rate": {
+            "type": "string",
+            "title": "Fx Rate"
+          },
+          "value_ccy": {
+            "type": "string",
+            "title": "Value Ccy"
+          },
+          "value_base": {
+            "type": "string",
+            "title": "Value Base"
+          },
+          "in_invest_portfolio": {
+            "type": "boolean",
+            "title": "In Invest Portfolio"
+          },
+          "price_origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "position_id",
+          "position_name",
+          "asset_class",
+          "qty",
+          "price",
+          "ccy",
+          "fx_rate",
+          "value_ccy",
+          "value_base",
+          "in_invest_portfolio",
+          "price_origin",
+          "price_date"
+        ],
+        "title": "SnapshotItemRead"
+      },
+      "SnapshotReopen": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "SnapshotReopen"
+      },
+      "SnapshotSource": {
+        "type": "string",
+        "enum": [
+          "app",
+          "legacy_import"
+        ],
+        "title": "SnapshotSource"
+      },
+      "SnapshotStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "final"
+        ],
+        "title": "SnapshotStatus"
+      },
+      "SnapshotSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SnapshotStatus"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SnapshotSource"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SnapshotTotals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "status",
+          "source",
+          "totals"
+        ],
+        "title": "SnapshotSummary"
+      },
+      "SnapshotTotals": {
+        "properties": {
+          "assets_base": {
+            "type": "string",
+            "title": "Assets Base"
+          },
+          "liabilities_base": {
+            "type": "string",
+            "title": "Liabilities Base"
+          },
+          "net_worth_base": {
+            "type": "string",
+            "title": "Net Worth Base"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assets_base",
+          "liabilities_base",
+          "net_worth_base"
+        ],
+        "title": "SnapshotTotals",
+        "description": "Computed from snapshot items on read, never stored.\n\nValues are signed as the bank shows them: liabilities are negative.\nnet_worth_base = assets_base + liabilities_base."
+      },
+      "SnapshotUpdate": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "SnapshotUpdate",
+        "description": "Partial update of a check-in draft: only fields that are sent are changed."
+      },
+      "SuggestedRate": {
+        "properties": {
+          "rate": {
+            "type": "string",
+            "title": "Rate"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SuggestedRateSource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rate",
+          "source"
+        ],
+        "title": "SuggestedRate",
+        "description": "The rate to prefill for a new entry in `ccy` dated `date`. Looked up in this order: the\nlatest entry in `ccy` dated on or before `date` (by date, then id); the stored FX rate for\n`ccy` on or before `date`; the earliest entry in `ccy` after `date`."
+      },
+      "SuggestedRateSource": {
+        "type": "string",
+        "enum": [
+          "entry",
+          "fx_rate"
+        ],
+        "title": "SuggestedRateSource",
+        "description": "Where the prefilled bank rate of a new foreign interest entry comes from."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

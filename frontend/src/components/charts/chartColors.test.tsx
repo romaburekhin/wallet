@@ -1,0 +1,32 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { ACTUAL_COLOR, INVEST_COLOR } from '@/lib/chartColors'
+import { NetWorthChart } from './charts'
+
+afterEach(cleanup)
+
+describe('the invest line is green', () => {
+  it('is the token of the Actual series of the Plan chart, and not the old orange one', () => {
+    expect(INVEST_COLOR).toBe(ACTUAL_COLOR)
+    expect(INVEST_COLOR).toBe('var(--chart-3)')
+    expect(INVEST_COLOR).not.toBe('var(--chart-2)')
+  })
+
+  it('has the Plan chart take its Actual colour from the same module', () => {
+    const source = readFileSync('src/components/charts/PlanChart.tsx', 'utf8')
+    expect(source).toContain("import { ACTUAL_COLOR } from '@/lib/chartColors'")
+    expect(source).not.toMatch(/const ACTUAL_COLOR\s*=/)
+  })
+
+  it('colours the hero legend swatch of the invest portfolio with it', () => {
+    render(<NetWorthChart data={[{ date: '2026-03-01', value: 9, invest: 4 }]} />)
+    const swatch = screen.getByText('Invest portfolio').querySelector('span')!
+    expect(swatch.getAttribute('style')).toContain('var(--chart-3)')
+  })
+
+  it('is a green in both themes: the token is defined in the light and the dark palette', () => {
+    const css = readFileSync('src/index.css', 'utf8')
+    expect(css.match(/--chart-3:\s*#[0-9a-f]{6}/gi)).toHaveLength(2)
+  })
+})

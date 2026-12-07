@@ -1,0 +1,1 @@
+{"id":"bitcoin","symbol":"btc","name":"Bitcoin","image":{"thumb":"https://example.test/thumb.png","small":"https://example.test/small.png"},"market_data":{"current_price":{"eur":51234.5678901234,"rub":4876543.210987,"usd":61234.56789012345},"market_cap":{"usd":1210000000000.5},"total_volume":{"usd":31000000000.25}},"public_interest_stats":{"alexa_rank":9440,"bing_matches":null}}

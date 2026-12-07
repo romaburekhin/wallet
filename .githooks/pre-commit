@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Pre-commit guard for the owner's checkout (enable with `make hooks`). It acts only where the git-ignored
+# data/real-values.txt exists, i.e. on the owner's machine; anywhere else it does nothing.
+# 1. The author and committer must be the owner's public identity.
+# 2. No added line may contain a value from data/real-values.txt.
+set -euo pipefail
+
+IDENTITY="romaburekhin@gmail.com"
+
+# The list lives in the main checkout, also when committing from a worktree.
+root=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
+list="$root/data/real-values.txt"
+[[ -f "$list" ]] || exit 0
+
+email_of() { sed -E 's/.*<([^>]*)>.*/\1/'; }
+author=$(git var GIT_AUTHOR_IDENT | email_of)
+committer=$(git var GIT_COMMITTER_IDENT | email_of)
+if [[ "$author" != "$IDENTITY" || "$committer" != "$IDENTITY" ]]; then
+  echo "pre-commit: commits must be authored as $IDENTITY (author: $author, committer: $committer)." >&2
+  echo "Run: git config user.email $IDENTITY" >&2
+  exit 1
+fi
+
+patterns=$(mktemp)
+trap 'rm -f "$patterns"' EXIT
+awk 'length >= 4' "$list" > "$patterns"
+
+found=0
+while IFS= read -r -d '' file; do
+  if git diff --cached -U0 --no-color -- "$file" | grep '^+' | grep -v '^+++' | grep -qwFi -f "$patterns"; then
+    echo "pre-commit: $file adds a value from data/real-values.txt" >&2
+    found=1
+  fi
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+if [[ $found -ne 0 ]]; then
+  echo "Replace real figures and names with made-up ones (see CLAUDE.md)." >&2
+  exit 1
+fi

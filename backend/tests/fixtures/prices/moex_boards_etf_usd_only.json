@@ -1,0 +1,44 @@
+{
+ "boards": {
+  "columns": [
+   "secid",
+   "boardid",
+   "title",
+   "board_group_id",
+   "market_id",
+   "market",
+   "engine_id",
+   "engine",
+   "is_traded",
+   "decimals",
+   "history_from",
+   "history_till",
+   "listed_from",
+   "listed_till",
+   "is_primary",
+   "currencyid",
+   "unit"
+  ],
+  "data": [
+   [
+    "TSPX",
+    "TQTD",
+    "title",
+    57,
+    1,
+    "shares",
+    1,
+    "stock",
+    1,
+    2,
+    "2020-12-09",
+    "2026-11-19",
+    "2020-12-09",
+    "2026-11-19",
+    1,
+    "USD",
+    "M"
+   ]
+  ]
+ }
+}

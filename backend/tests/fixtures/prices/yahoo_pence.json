@@ -1,0 +1,28 @@
+{
+  "chart": {
+    "result": [
+      {
+        "meta": {
+          "currency": "GBp",
+          "symbol": "VOD.L",
+          "exchangeName": "LSE",
+          "instrumentType": "EQUITY",
+          "gmtoffset": 0,
+          "timezone": "GMT",
+          "exchangeTimezoneName": "Europe/London",
+          "dataGranularity": "1d",
+          "range": ""
+        },
+        "timestamp": [1795420800, 1795507200],
+        "indicators": {
+          "quote": [
+            {
+              "close": [71.34, 72.5]
+            }
+          ]
+        }
+      }
+    ],
+    "error": null
+  }
+}

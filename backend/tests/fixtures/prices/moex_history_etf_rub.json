@@ -1,0 +1,72 @@
+{
+ "history": {
+  "columns": [
+   "BOARDID",
+   "TRADEDATE",
+   "SHORTNAME",
+   "SECID",
+   "NUMTRADES",
+   "VALUE",
+   "OPEN",
+   "LOW",
+   "HIGH",
+   "LEGALCLOSEPRICE",
+   "WAPRICE",
+   "CLOSE",
+   "VOLUME",
+   "MARKETPRICE2",
+   "MARKETPRICE3",
+   "ADMITTEDQUOTE",
+   "MP2VALTRD",
+   "MARKETPRICE3TRADESVALUE",
+   "ADMITTEDVALUE",
+   "WAVAL",
+   "TRADINGSESSION",
+   "CURRENCYID",
+   "TRENDCLSPR",
+   "TRADE_SESSION_DATE"
+  ],
+  "data": [
+   [
+    "TQTF",
+    "2026-11-13",
+    "TEST ao",
+    "GAZP",
+    null,
+    null,
+    null,
+    null,
+    null,
+    7.25,
+    null,
+    7.26,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    3,
+    "SUR",
+    null,
+    "2026-11-13"
+   ]
+  ]
+ },
+ "history.cursor": {
+  "columns": [
+   "INDEX",
+   "TOTAL",
+   "PAGESIZE"
+  ],
+  "data": [
+   [
+    0,
+    1,
+    100
+   ]
+  ]
+ }
+}

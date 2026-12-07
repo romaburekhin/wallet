@@ -1,0 +1,74 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: wallet
+      POSTGRES_PASSWORD: wallet
+      POSTGRES_DB: wallet
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wallet -d wallet"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      WALLET_DATABASE_URL: postgresql+psycopg://wallet:wallet@db:5432/wallet
+    command: sh -c "alembic upgrade head && python -m app.demo seed-if-fresh && fastapi dev --host 0.0.0.0 --port 8000"
+    volumes:
+      - ./backend:/app/backend
+      - ./docs:/app/docs
+    ports:
+      - "127.0.0.1:${WALLET_API_PORT:-8010}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_API_PROXY_TARGET: http://backend:8000
+    volumes:
+      - ./frontend:/app/frontend
+      - /app/frontend/node_modules
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - backend
+
+  # `make demo`: a second copy of the app on its own database (wallet_demo), seeded with demo data.
+  demo-backend:
+    profiles: ["demo"]
+    build: ./backend
+    environment:
+      WALLET_DATABASE_URL: postgresql+psycopg://wallet:wallet@db:5432/wallet_demo
+    command: sh -c "alembic upgrade head && python -m app.demo seed-if-fresh && fastapi dev --host 0.0.0.0 --port 8000"
+    volumes:
+      - ./backend:/app/backend
+      - ./docs:/app/docs
+    ports:
+      - "127.0.0.1:8011:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  demo-frontend:
+    profiles: ["demo"]
+    build: ./frontend
+    environment:
+      VITE_API_PROXY_TARGET: http://demo-backend:8000
+    volumes:
+      - ./frontend:/app/frontend
+      - /app/frontend/node_modules
+    ports:
+      - "127.0.0.1:5174:5173"
+    depends_on:
+      - demo-backend
+
+volumes:
+  pgdata:

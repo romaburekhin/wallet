@@ -1,0 +1,18 @@
+{
+ "securities": {
+  "columns": [
+   "SECID",
+   "FACEVALUE",
+   "FACEUNIT",
+   "CURRENCYID"
+  ],
+  "data": [
+   [
+    "RU000A0JQAM6",
+    null,
+    "SUR",
+    "SUR"
+   ]
+  ]
+ }
+}
