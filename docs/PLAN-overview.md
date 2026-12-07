@@ -41,6 +41,7 @@ Status: ✅ done · 🟡 in progress · ⬜ not started
 | 6.2 | Check-in polish | FX rate changes, last week's price under each price, an Interest step before Review with a monthly chart, each block's change vs last week, the Change sort fixed for foreign currencies, two decimals in chart tooltips. | ✅ |
 | 7   | GitHub publication | A public repo with a clean history, README, screenshots and a v1.0.0 release; a fresh install starts with made-up demo data that one button removes. | ✅ Done 2026-12-07 |
 | 8   | Mobile access | Hosting, login, a phone layout and a mobile check-in, when Roma decides it's time. | ⬜ |
+| 9   | Juice the design | Make the app feel alive: motion, feedback on saves and finalize, numbers that count up, small celebrations. Not designed yet. | ⬜ |
 
 Rows 2.5–2.7, 4.1–4.7, 5.1–5.7 and 6.2 are feedback rounds after Roma's demos; most of them are folded into one row in the full plan.
 
