@@ -22,7 +22,7 @@ Roma's real figures, account and bank names, counterparties and work email must 
 ## Non-goals
 
 - Mixing demo rows with the user's own rows (rejected, see Approaches).
-- Hosting a live demo on the internet (that belongs to phase 8, mobile access).
+- Hosting a live demo on the internet (that belongs to phase 9, mobile access).
 - Keeping the 220 development commits in the public history.
 - Multi-user support, sign-up, or any change to how Roma's own check-in works.
 

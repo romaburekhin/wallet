@@ -158,8 +158,8 @@ The main session acts as **tech lead/orchestrator**: owns the plan, splits work 
 | 6 | **Switch-over** | Roma | 2–3 weeks in parallel with the spreadsheet, reconciling totals, then the spreadsheet is frozen. Started 2026-11-23, first parallel check-in 2026-11-28. **Done 2026-12-07:** totals reconciled, the spreadsheet is frozen | |
 | 6.1 | **Interest received as entries** | agents | Done 2026-11-29: a month's interest received is the sum of payouts by category (bank rate for foreign currencies), month dialog on the Plan page, year summary by category. Spec `docs/superpowers/specs/2026-11-29-interest-entries-design.md` | During the switch-over |
 | 7 | **GitHub publication** | backend-dev ∥ frontend-dev, tech lead | Public repo with a clean history, README, MIT license, screenshots, release v1.0.0. A fresh database starts with removable demo data (banner "Remove demo data"); `make demo` runs a side copy. Done 2026-12-07. Spec `docs/superpowers/specs/2026-12-07-public-release-design.md` | |
-| 8 | **Mobile access** (later) | backend-dev, frontend-dev, tech lead | Hosting, login, responsive layout and PWA, mobile check-in | When Roma decides it's time |
-| 9 | **Juice the design** | frontend-dev, tech lead | Make the app feel alive: motion and transitions, feedback on saves and finalize, numbers that count up, hover and press states, small celebrations (a week finalized, a plan beaten). Not designed yet: scope and style to be agreed with Roma | Roma picks the direction from mockups |
+| 8 | **Juice the design** | frontend-dev, tech lead | Make the app feel alive: motion and transitions, feedback on saves and finalize, numbers that count up, hover and press states, small celebrations (a week finalized, a plan beaten). Not designed yet: scope and style to be agreed with Roma | Roma picks the direction from mockups |
+| 9 | **Mobile access** (later) | backend-dev, frontend-dev, tech lead | Hosting, login, responsive layout and PWA, mobile check-in | When Roma decides it's time |
 
 ---
 
