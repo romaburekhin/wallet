@@ -2,12 +2,11 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { useInterestSummary, usePlanVsActual } from '@/api/hooks'
 import { PlanLegend } from '@/components/charts/PlanChart'
 import { Card, CardTitle } from '@/components/ui/card'
-import { ACTUAL_COLOR } from '@/lib/chartColors'
+import { ACTUAL_COLOR, PLAN_COLOR } from '@/lib/chartColors'
 import { interestTrendPoints, type InterestTrendPoint } from '@/lib/interestTrend'
 import { formatCompact, formatMoney, toPlotNumber } from '@/lib/money'
 
 const AXIS = { fill: 'var(--muted-foreground)', fontSize: 12 }
-const PLAN_COLOR = 'var(--chart-1)'
 const money = (v: string) => formatMoney(v, 'RUB', { digits: 0 })
 
 function TrendTooltip({ active, payload }: { active?: boolean; payload?: readonly { payload?: InterestTrendPoint }[] }) {

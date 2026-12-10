@@ -16,47 +16,60 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
+  --color-pill-active: var(--pill-active);
+  --color-positive-bg: var(--positive-bg);
+  --color-negative-bg: var(--negative-bg);
   --color-ring: var(--ring);
+  --color-plan: var(--plan);
   --font-sans: var(--font-body);
   --font-display: var(--font-heading);
   --radius-theme: var(--radius);
 }
 
 /*
- * Design tokens: the Cloud direction (soft modern: large radii, violet accent, coral and teal in charts),
- * light and dark. Mode is set on <html data-mode> by ThemeProvider.
+ * Design tokens: the Juice look (light grey page, white cards, ink as the only accent, mint up and coral down,
+ * slate in dark). Asset-class colours (--chart-*) are data colours, not the accent. Mode is set on <html data-mode> by ThemeProvider.
  */
 /* Shared tokens. */
 :root {
-  --font-body: 'Onest', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Onest', ui-sans-serif, system-ui, sans-serif;
-  --radius: 22px;
-  --pad: 1.5rem;
-  --gap: 1.25rem;
-  --hero-size: clamp(2.75rem, 6vw, 4.5rem);
-  --hero-weight: 600;
-  --hero-tracking: -0.035em;
-  --heading-weight: 600;
+  --font-body: 'Roboto', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Roboto', ui-sans-serif, system-ui, sans-serif;
+  --radius: 16px;
+  --pad: 20px;
+  --gap: 16px;
+  --hero-size: clamp(2.5rem, 5vw, 3.5rem);
+  --hero-weight: 400;
+  --hero-tracking: -1.6px;
+  --heading-weight: 400;
   --row-pad: 0.7rem;
   --num-features: 'tnum' 1;
 }
 [data-mode='light'] {
   color-scheme: light;
-  --background: #f3f2fa;
-  --foreground: #1e1b33;
+  --background: #f3f4f6;
+  --foreground: #111111;
   --card: #ffffff;
-  --card-foreground: #1e1b33;
-  --muted: #ebe9f7;
-  --muted-foreground: #5d5b77;
-  --border: #e1dff1;
-  --highlight: #dbe8fb;
-  --card-border: transparent;
-  --shadow-card: 0 1px 2px rgb(60 50 140 / 0.06), 0 12px 32px -12px rgb(60 50 140 / 0.18);
-  --primary: #5b4fe0;
+  --card-foreground: #111111;
+  --muted: #eceef1;
+  --muted-foreground: #5c6066;
+  --border: #e3e5e9;
+  --highlight: #e6ecf5;
+  --card-border: #e1e4e8;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05);
+  --primary: #111111;
   --primary-foreground: #ffffff;
-  --positive: #14804a;
-  --negative: #c23a55;
-  --ring: #5b4fe0;
+  --positive: #145c42;
+  --negative: #8f332b;
+  --positive-bg: #c9f1df;
+  --negative-bg: #ffd9d4;
+  /* Heatmap cells mix these into the card colour: stronger change, stronger tint. */
+  --heat-positive: #1fae77;
+  --heat-negative: #ea6455;
+  --pill-border: #d6d9de;
+  --pill-active: #ffffff;
+  --bar-fill: #9fe0c4;
+  --ring: #111111;
+  --plan: #7b8494;
   --chart-1: #5b4fe0;
   --chart-2: #f07a5a;
   --chart-3: #2fae9c;
@@ -69,21 +82,29 @@
 }
 [data-mode='dark'] {
   color-scheme: dark;
-  --background: #13112a;
-  --foreground: #ecebfb;
-  --card: #1d1a38;
-  --card-foreground: #ecebfb;
-  --muted: #292552;
-  --muted-foreground: #aaa7c9;
-  --border: #2d2a52;
-  --highlight: #1f3d63;
-  --card-border: transparent;
-  --shadow-card: 0 12px 32px -16px rgb(0 0 0 / 0.6);
-  --primary: #9c93ff;
-  --primary-foreground: #12102a;
-  --positive: #5fd59a;
-  --negative: #ff8ca3;
-  --ring: #9c93ff;
+  --background: #161b22;
+  --foreground: #e6edf3;
+  --card: #1f2630;
+  --card-foreground: #e6edf3;
+  --muted: #28303b;
+  --muted-foreground: #9aa6b2;
+  --border: #2d3642;
+  --highlight: #2a3646;
+  --card-border: #2d3642;
+  --shadow-card: none;
+  --primary: #ededed;
+  --primary-foreground: #111111;
+  --positive: #7fd8b0;
+  --negative: #f2a199;
+  --positive-bg: #164a37;
+  --negative-bg: #52282a;
+  --heat-positive: #2a9d6f;
+  --heat-negative: #c0554a;
+  --pill-border: #3a4452;
+  --pill-active: #323b47;
+  --bar-fill: #1f6a4c;
+  --ring: #ededed;
+  --plan: #8d99a8;
   --chart-1: #9c93ff;
   --chart-2: #ff9a7d;
   --chart-3: #5ed4c2;

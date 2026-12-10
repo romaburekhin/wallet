@@ -101,7 +101,7 @@ describe('All mode', () => {
     renderDashboard()
     await screen.findByTestId('net-chart')
     await screen.findByRole('grid', { name: 'Weekly change by series and week' })
-    expect(titles()).toEqual(['Weekly change heatmap', 'Changes by asset class', 'Dynamics by asset class', 'By asset class', 'By currency'])
+    expect(titles()).toEqual(['Net worth', 'Weekly change heatmap', 'Changes by asset class', 'Dynamics by asset class', 'By asset class', 'By currency'])
     const heatLabels = within(screen.getByRole('grid', { name: 'Weekly change by series and week' })).getAllByRole('rowheader').map((h) => h.textContent)
     expect(heatLabels[0]).toBe('Net worth')
     await waitFor(() => expect(hero.net?.data.some((p) => p.invest != null)).toBe(true))
@@ -148,7 +148,7 @@ describe('Invest mode hero', () => {
 describe('Invest mode cards', () => {
   it('has the same cards, Changes by asset class first, with By asset in place of By currency', async () => {
     await renderInvest()
-    expect(titles()).toEqual(['Changes by asset class', 'Weekly change heatmap', 'Dynamics by asset class', 'By asset class', 'By asset'])
+    expect(titles()).toEqual(['Invest portfolio', 'Changes by asset class', 'Weekly change heatmap', 'Dynamics by asset class', 'By asset class', 'By asset'])
     expect(screen.queryByText('By currency')).toBeNull()
   })
 
@@ -193,22 +193,22 @@ describe('Invest mode cards', () => {
     await renderInvest()
     const table = await screen.findByRole('table', { name: 'Changes by asset class' })
     const rows = () => within(table).getAllByRole('row').map((r) => (within(r).queryAllByRole('rowheader')[0]?.textContent ?? '').replace('▸', ''))
-    expect(rows().slice(2)).toEqual(['Bonds', 'Funds', 'Shares', 'Invest portfolio'])
+    expect(rows().slice(1)).toEqual(['Bonds', 'Funds', 'Shares', 'Invest portfolio'])
     const shares = within(table).getByRole('button', { name: /Shares/ })
     expect(shares.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(shares)
     expect(shares.getAttribute('aria-expanded')).toBe('true')
-    expect(rows().slice(2)).toEqual(['Bonds', 'Funds', 'Shares', 'Large Bank', 'Search Corp', 'Invest portfolio'])
+    expect(rows().slice(1)).toEqual(['Bonds', 'Funds', 'Shares', 'Large Bank', 'Search Corp', 'Invest portfolio'])
     // An asset row has a value and the three periods; the tooltip adds the ticker and the accessible name the class.
     const lbnk = within(table).getByRole('rowheader', { name: 'Large Bank, Shares' })
     expect(lbnk.getAttribute('title')).toBe('Large Bank (LBNK)')
     expect(shares.getAttribute('aria-controls')!.split(' ')).toContain(lbnk.parentElement!.id)
-    // Value, then an amount and a percent cell for each of week, month and YTD.
-    expect(within(lbnk.parentElement!).getAllByRole('cell')).toHaveLength(7)
+    // One cell for each of week, month and YTD (amount and percent together), then the value.
+    expect(within(lbnk.parentElement!).getAllByRole('cell')).toHaveLength(4)
     // The mock history has no month or YTD baseline for a week that old a year back: YTD is a dash.
-    expect(within(lbnk.parentElement!).getAllByRole('cell')[5].textContent).toBe('—')
+    expect(within(lbnk.parentElement!).getAllByRole('cell')[2].textContent).toBe('—')
     fireEvent.click(shares)
-    expect(rows().slice(2)).toEqual(['Bonds', 'Funds', 'Shares', 'Invest portfolio'])
+    expect(rows().slice(1)).toEqual(['Bonds', 'Funds', 'Shares', 'Invest portfolio'])
   })
 
   it('has class rows that are native buttons in the tab order (Enter and Space activation is up to the browser)', async () => {
@@ -309,9 +309,9 @@ describe('Invest mode in another currency', () => {
     const table = await screen.findByRole('table', { name: 'Changes by asset class' })
     const total = within(table).getByRole('rowheader', { name: 'Invest portfolio' }).parentElement!
     const cells = within(total).getAllByRole('cell')
-    expect(cells[0].textContent).toBe(formatMoney(latestUsd, 'USD', { digits: 0 }))
+    expect(cells[3].textContent).toBe(formatMoney(latestUsd, 'USD', { digits: 0 }))
     // The week change is the difference of the two converted values, not the converted difference.
-    expect(cells[1].textContent).toContain(formatMoney(decimalSub(latestUsd, previousUsd), 'USD', { digits: 0, signed: true }))
+    expect(cells[0].textContent).toContain(formatMoney(decimalSub(latestUsd, previousUsd), 'USD', { digits: 0, signed: true }))
     // The hero series is converted point by point too.
     const points = await mockApi.historyInvestPortfolio()
     const newest = points[points.length - 1]

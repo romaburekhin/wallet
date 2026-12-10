@@ -4,15 +4,15 @@ import { HERO_CHARTS, HERO_CHART_ARIA, HERO_CHART_LABEL, type HeroChart } from '
 import { DISPLAY_CURRENCIES, type DisplayCcy } from '@/lib/displayCurrency'
 import { PERIOD_MONTHS, type WeeklyPeriod } from '@/lib/weeklyChanges'
 
-const GROUP = 'flex rounded-(--radius) bg-muted p-0.5 text-sm'
-const BUTTON = 'rounded-[calc(var(--radius)-2px)] px-3 py-1 font-medium transition-colors'
-const on = (active: boolean) => (active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')
+const GROUP = 'flex rounded-[20px] bg-muted p-[3px] text-xs'
+const BUTTON = 'rounded-md border px-2.5 py-1 leading-[14px] transition-colors duration-200'
+const on = (active: boolean) => (active ? 'border-(--pill-border) bg-pill-active text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')
 
 export function CurrencySwitch({ value, onChange }: { value: DisplayCcy; onChange: (c: DisplayCcy) => void }) {
   return (
     <div role="group" aria-label="Display currency" className={GROUP}>
       {DISPLAY_CURRENCIES.map((c) => (
-        <button key={c} type="button" aria-pressed={value === c} onClick={() => onChange(c)} className={`num min-w-12 ${BUTTON} ${on(value === c)}`}>
+        <button key={c} type="button" aria-pressed={value === c} onClick={() => onChange(c)} className={`num min-w-9 ${BUTTON} ${on(value === c)}`}>
           {c}
         </button>
       ))}
@@ -38,7 +38,7 @@ export function UnitsToggle({ group, mode, onChange, symbol, amountLabel, percen
   return (
     <div role="group" aria-label={group} className={GROUP}>
       {([['amount', symbol, amountLabel], ['percent', '%', percentLabel]] as const).map(([m, text, aria]) => (
-        <button key={m} type="button" aria-pressed={mode === m} aria-label={aria} onClick={() => onChange(m)} className={`num min-w-10 ${BUTTON} ${on(mode === m)}`}>
+        <button key={m} type="button" aria-pressed={mode === m} aria-label={aria} onClick={() => onChange(m)} className={`num min-w-8 ${BUTTON} ${on(mode === m)}`}>
           {text}
         </button>
       ))}
@@ -53,7 +53,7 @@ export function PeriodToggle({ value, onChange, group = 'Weekly change period' }
   return (
     <div role="group" aria-label={group} className={GROUP}>
       {(Object.keys(PERIOD_MONTHS) as WeeklyPeriod[]).map((p) => (
-        <button key={p} type="button" aria-pressed={value === p} aria-label={PERIOD_LABEL[p]} onClick={() => onChange(p)} className={`num min-w-10 ${BUTTON} ${on(value === p)}`}>
+        <button key={p} type="button" aria-pressed={value === p} aria-label={PERIOD_LABEL[p]} onClick={() => onChange(p)} className={`num min-w-8 ${BUTTON} ${on(value === p)}`}>
           {p}
         </button>
       ))}

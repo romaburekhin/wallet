@@ -1,11 +1,10 @@
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
-import { formatMoney, formatPercent, isNegative } from '@/lib/money'
+import { formatMoney, formatPercent, isNegative, roundsToZero } from '@/lib/money'
 import type { PeriodCell, PeriodKey, PeriodRow } from '@/lib/classPeriods'
 import { isTotalRow, loadPeriodSort, nextPeriodSort, savePeriodSort, sortPeriodRows, type PeriodSort, type PeriodSortKey } from '@/lib/classPeriodsSort'
-import { SYMBOL } from '@/lib/dashboardDisplay'
-import type { DisplayCcy } from '@/lib/displayCurrency'
-import { cn, deltaClass } from '@/lib/utils'
+import { ASSET_CLASS_LABEL, assetClassColor, type AssetClass } from '@/lib/labels'
+import { cn } from '@/lib/utils'
 
 const COLUMNS: { key: PeriodKey; label: string }[] = [
   { key: 'week', label: 'Week' },
@@ -15,40 +14,58 @@ const COLUMNS: { key: PeriodKey; label: string }[] = [
 
 const NOT_COMPARABLE = 'Not comparable: the spreadsheet stored receivables and liabilities as one netted line'
 
-/** A period's change as two cells: the signed amount, then the percent of the baseline. */
-function PeriodCells({ cell, ccy, className }: { cell: PeriodCell; ccy: string; className: string }) {
+/** Bar length in px from the percent change: a floor so a tiny move still shows, a cap so a big one stays in its cell. */
+function barWidth(percent: string | undefined): number {
+  const n = percent === undefined ? 0 : Math.abs(Number(percent))
+  return Math.min(40, Math.max(10, Number.isFinite(n) ? n * 1.6 : 10))
+}
+
+/** A period's change as one cell: a small mint or coral bar, the signed amount, and the percent of the baseline under it. */
+function PeriodCellView({ cell, ccy, className }: { cell: PeriodCell; ccy: string; className: string }) {
   if (cell.kind !== 'value') {
-    const dash = (
-      <span className="text-muted-foreground" title={cell.kind === 'netted' ? NOT_COMPARABLE : undefined}>
-        —
-      </span>
-    )
     return (
-      <>
-        <td className={cn('pl-6 text-right', className)}>{dash}</td>
-        <td className={cn('pl-2 text-right', className)} />
-      </>
+      <td className={cn('pl-4', className)}>
+        <span className="text-muted-foreground" title={cell.kind === 'netted' ? NOT_COMPARABLE : undefined}>
+          —
+        </span>
+      </td>
     )
   }
+  const down = isNegative(cell.delta)
+  // A change that rounds to zero is greyed and has no bar, so it does not read as growth.
+  const flat = roundsToZero(cell.delta)
+  return (
+    <td className={cn('pl-4', className)}>
+      <div className="flex items-center gap-2">
+        <span className="flex h-2.5 w-10 shrink-0 items-center" aria-hidden>
+          {!flat && <span className={cn('h-2.5 rounded-r-[3px]', down ? 'bg-negative-bg' : 'bg-positive-bg')} style={{ width: barWidth(cell.percent) }} />}
+        </span>
+        <span className={cn('flex flex-col', flat && 'text-muted-foreground')}>
+          <span>{formatMoney(cell.delta, ccy, { digits: 0, signed: true })}</span>
+          <span className="text-[11px] leading-[13px] text-muted-foreground">{cell.percent !== undefined ? formatPercent(cell.percent, true) : '—'}</span>
+        </span>
+      </div>
+    </td>
+  )
+}
+
+/** The three period cells and the current value (right-aligned) of a row, shared by class rows and the asset rows under them. */
+function Figures({ row, ccy, border, compact }: { row: PeriodRow; ccy: string; border: string; compact?: boolean }) {
+  const pad = compact ? 'py-1.5' : 'py-2.5'
   return (
     <>
-      <td className={cn('pl-6 text-right font-medium', className, deltaClass(cell.delta))}>{formatMoney(cell.delta, ccy, { digits: 0, signed: true })}</td>
-      <td className={cn('pl-2 text-right text-sm', className, deltaClass(cell.delta))}>{cell.percent !== undefined ? formatPercent(cell.percent, true) : '—'}</td>
+      {COLUMNS.map((c) => (
+        <PeriodCellView key={c.key} cell={row.cells[c.key]} ccy={ccy} className={cn('whitespace-nowrap', pad, border)} />
+      ))}
+      <td className={cn('pl-3 text-right whitespace-nowrap', pad, border, isNegative(row.value) && 'text-negative')}>{formatMoney(row.value, ccy, { digits: 0 })}</td>
     </>
   )
 }
 
-/** The value and the three period cells of a row, shared by class rows and the asset rows under them. */
-function Figures({ row, ccy, border, compact }: { row: PeriodRow; ccy: string; border: string; compact?: boolean }) {
-  const pad = compact ? 'py-1.5 text-[0.9375rem]' : 'py-2'
-  return (
-    <>
-      <td className={cn('pl-3 text-right font-medium whitespace-nowrap', pad, border, isNegative(row.value) && 'text-negative')}>{formatMoney(row.value, ccy, { digits: 0 })}</td>
-      {COLUMNS.map((c) => (
-        <PeriodCells key={c.key} cell={row.cells[c.key]} ccy={ccy} className={cn('whitespace-nowrap', pad, border)} />
-      ))}
-    </>
-  )
+/** The dot of a class row in the class's own colour; the total row and asset rows have none. */
+function ClassDot({ rowKey }: { rowKey: string }) {
+  if (!(rowKey in ASSET_CLASS_LABEL)) return null
+  return <span className="size-2 shrink-0 rounded-full" style={{ background: assetClassColor(rowKey as AssetClass) }} aria-hidden />
 }
 
 const ariaSort = (sort: PeriodSort, key: PeriodSortKey) => (sort?.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined)
@@ -110,42 +127,33 @@ export function ClassPeriodsTable({
     })
   return (
     <div className="overflow-x-auto">
-      <table className="num w-full border-separate border-spacing-0 text-base" aria-label={label}>
+      <table className="num w-full min-w-[640px] border-separate border-spacing-0 text-sm" aria-label={label}>
         <thead>
           <tr className="text-sm text-muted-foreground">
-            <th scope="col" rowSpan={2} aria-sort={ariaSort(sort, 'label')} className="py-1 pr-3 text-left align-bottom font-normal">
+            <th scope="col" aria-sort={ariaSort(sort, 'label')} className="border-b border-border py-2.5 pr-3 text-left font-normal">
               <SortButton sortKey="label" sort={sort} onSort={onSort}>
                 Asset class
               </SortButton>
             </th>
-            <th scope="col" rowSpan={2} aria-sort={ariaSort(sort, 'value')} className="py-1 pl-3 text-right align-bottom font-normal">
+            {COLUMNS.map((c) => (
+              <th key={c.key} scope="col" aria-sort={ariaSort(sort, c.key) ?? ariaSort(sort, `${c.key}Pct`)} className="border-b border-border py-2.5 pl-4 text-left font-normal">
+                <span className="inline-flex items-center gap-2">
+                  <SortButton sortKey={c.key} sort={sort} onSort={onSort}>
+                    <span aria-hidden>{c.label}</span>
+                    <span className="sr-only">{c.label} change</span>
+                  </SortButton>
+                  <SortButton sortKey={`${c.key}Pct`} sort={sort} onSort={onSort}>
+                    <span aria-hidden>%</span>
+                    <span className="sr-only">{c.label} change, percent</span>
+                  </SortButton>
+                </span>
+              </th>
+            ))}
+            <th scope="col" aria-sort={ariaSort(sort, 'value')} className="border-b border-border py-2.5 pl-3 text-right font-normal">
               <SortButton sortKey="value" sort={sort} onSort={onSort} right>
                 Value
               </SortButton>
             </th>
-            {COLUMNS.map((c) => (
-              <th key={c.key} scope="colgroup" colSpan={2} className="pt-1 pl-6 text-center font-normal">
-                {c.label}
-              </th>
-            ))}
-          </tr>
-          <tr className="text-xs text-muted-foreground">
-            {COLUMNS.map((c) => (
-              <Fragment key={c.key}>
-                <th scope="col" aria-sort={ariaSort(sort, c.key)} className="pb-1 pl-6 text-right font-normal">
-                  <SortButton sortKey={c.key} sort={sort} onSort={onSort} right>
-                    <span aria-hidden>{SYMBOL[ccy as DisplayCcy] ?? ccy}</span>
-                    <span className="sr-only">{c.label} change</span>
-                  </SortButton>
-                </th>
-                <th scope="col" aria-sort={ariaSort(sort, `${c.key}Pct`)} className="pb-1 pl-2 text-right font-normal">
-                  <SortButton sortKey={`${c.key}Pct`} sort={sort} onSort={onSort} right>
-                    <span aria-hidden>%</span>
-                    <span className="sr-only">{c.label} change, percent</span>
-                  </SortButton>
-                </th>
-              </Fragment>
-            ))}
           </tr>
         </thead>
         <tbody>
@@ -167,11 +175,12 @@ export function ClassPeriodsTable({
                       <span aria-hidden className={cn('inline-block w-3 text-xs text-muted-foreground transition-transform', expanded && 'rotate-90')}>
                         ▸
                       </span>
+                      <ClassDot rowKey={r.key} />
                       {r.label}
                     </button>
                   ) : clickable ? (
                     <button type="button" aria-pressed={selected === r.key} className="text-left">
-                      {r.label}
+                      <span className="inline-flex items-center gap-2"><ClassDot rowKey={r.key} />{r.label}</span>
                     </button>
                   ) : (
                     r.label
@@ -182,7 +191,7 @@ export function ClassPeriodsTable({
               {expanded
                 ? (r.children ?? []).map((child) => (
                     <tr key={child.key} id={`${uid}-${child.key}`}>
-                      <th scope="row" title={child.title} aria-label={child.groupLabel ? `${child.label}, ${child.groupLabel}` : undefined} className="border-t border-border/60 py-1.5 pr-3 pl-5 text-left text-[0.9375rem] font-normal whitespace-nowrap">
+                      <th scope="row" title={child.title} aria-label={child.groupLabel ? `${child.label}, ${child.groupLabel}` : undefined} className="border-t border-border/60 py-1.5 pr-3 pl-5 text-left text-sm font-normal whitespace-nowrap">
                         {child.label}
                       </th>
                       <Figures row={child} ccy={ccy} border="border-t border-border/60" compact />

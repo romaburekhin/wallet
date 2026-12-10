@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { compactLabel, heatBackground, monthLabels, type Heatmap, type HeatmapCell } from '@/lib/changeHeatmap'
+import { cellLabel, heatBackground, monthLabels, type Heatmap, type HeatmapCell } from '@/lib/changeHeatmap'
+import type { DisplayCcy } from '@/lib/displayCurrency'
 import { assetClassColor } from '@/lib/labels'
 import { formatMoney, formatMonthDay, formatPercent } from '@/lib/money'
 import { type ChangeMode } from '@/lib/weeklyChanges'
@@ -7,8 +8,8 @@ import { type ChangeMode } from '@/lib/weeklyChanges'
 const LABEL_WIDTH = '7.5rem'
 /** Invest mode: asset names with a class dot need a little more room. */
 const LABEL_WIDTH_INVEST = '12rem'
-/** Narrowest a column gets before the grid scrolls inside its card: wide enough for "+75K" when text is shown. */
-const MIN_COL_TEXT = '2.5rem'
+/** Narrowest a column gets before the grid scrolls inside its card: wide enough for "+₽232.6K" when text is shown. */
+const MIN_COL_TEXT = '3.5rem'
 const MIN_COL_PLAIN = '3px'
 
 /** The signed value of a cell as the tooltip and the accessible label say it. */
@@ -42,7 +43,7 @@ export function ChangeHeatmap({
 }: {
   heatmap: Heatmap
   mode: ChangeMode
-  ccy: string
+  ccy: DisplayCcy
   approx: Record<string, string>
   showText: boolean
   label: string
@@ -131,11 +132,22 @@ export function ChangeHeatmap({
                     onMouseEnter={(e) => show(e.currentTarget, { r, c })}
                     onKeyDown={(e) => onKey(e, { r, c })}
                     style={{ background: heatBackground(cell.intensity) }}
-                    className={`num flex ${row.kind === 'asset' ? 'h-6' : 'h-8'} items-center justify-center overflow-hidden ${showText ? 'rounded-[3px]' : 'rounded-[1px]'} text-[11px] leading-none text-card-foreground outline-offset-1 focus-visible:outline-2 focus-visible:outline-ring ${
-                      missing ? 'border border-dotted border-muted-foreground/50' : cell.intensity === 0 ? 'bg-muted' : ''
+                    className={`num flex ${showText ? 'h-9 flex-col' : row.kind === 'asset' ? 'h-6' : 'h-8'} items-center justify-center overflow-hidden ${showText ? 'rounded-[4px]' : 'rounded-[1px]'} text-[11px] leading-[13px] outline-offset-1 focus-visible:outline-2 focus-visible:outline-ring ${
+                      missing
+                        ? 'border border-dotted border-muted-foreground/50 text-card-foreground'
+                        : cell.intensity === 0
+                          ? 'border border-border bg-card text-muted-foreground'
+                          : cell.intensity > 0
+                            ? 'text-positive'
+                            : 'text-negative'
                     }`}
                   >
-                    {showText && cell.change ? compactLabel(cell.change, mode) : null}
+                    {showText && cell.change ? (
+                      <>
+                        <span>{cellLabel(cell.change, mode, ccy)}</span>
+                        {mode === 'amount' && cell.intensity !== 0 && <span>{cellLabel(cell.change, 'percent', ccy)}</span>}
+                      </>
+                    ) : null}
                   </div>
                 )
               })}

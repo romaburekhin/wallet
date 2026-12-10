@@ -150,7 +150,7 @@ export function HistoryPage() {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-(--gap)">
-      <PageHeader title="History" subtitle="All snapshots, newest first. Pick a week to see what it was made of." />
+      <PageHeader title="History" />
       <div className="grid items-start gap-(--gap) lg:grid-cols-[minmax(18rem,22rem)_1fr]">
         <Card className="p-2! lg:sticky lg:top-6 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
           <QueryState query={snapshots} what="snapshots">

@@ -1,5 +1,4 @@
 import { Area, AreaChart, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { INVEST_COLOR } from '@/lib/chartColors'
 import { formatCompact, formatDate, formatPercent, formatTooltipMoney } from '@/lib/money'
 import { shareAxis } from '@/lib/investShareSeries'
 import { ASSET_CLASS_LABEL, ASSET_CLASS_ORDER, assetClassColor, type AssetClass } from '@/lib/labels'
@@ -44,56 +43,73 @@ export interface NetWorthPoint {
   invest?: number | null
 }
 
+/** The dashed grey invest line of the net worth chart. */
+const INVEST_LINE = 'var(--muted-foreground)'
 
 function HeroLegend() {
   return (
-    <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground" aria-label="Chart legend">
-      <li className="flex items-center gap-2">
-        <span className="size-2.5 rounded-sm" style={{ background: 'var(--chart-1)' }} aria-hidden />
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Chart legend">
+      <li className="flex items-center gap-1.5">
+        <span className="h-[1.5px] w-3 rounded-full bg-foreground" aria-hidden />
         Net worth
       </li>
-      <li className="flex items-center gap-2">
-        <span className="h-0.5 w-4 rounded-full" style={{ background: INVEST_COLOR }} aria-hidden />
+      <li className="flex items-center gap-1.5">
+        <span className="w-3 border-t-[1.5px] border-dashed" style={{ borderColor: INVEST_LINE }} aria-hidden />
         Invest portfolio
       </li>
     </ul>
   )
 }
 
-/** Net worth as an area, and when `data` carries it, the investment portfolio as a plain line in another colour. */
-export function NetWorthChart({ data, height = 280, ccy = 'RUB', approx }: { data: NetWorthPoint[]; height?: number; ccy?: string; approx?: Record<string, string> }) {
+/** A dot on the newest point only (drawn on that one index). */
+function endDot(last: number) {
+  return (p: { cx?: number; cy?: number; index?: number }) =>
+    p.index === last && p.cx !== undefined && p.cy !== undefined ? <circle key={`dot-${p.index}`} cx={p.cx} cy={p.cy} r={3.5} fill="var(--foreground)" /> : <g key={`dot-${p.index}`} />
+}
+
+function lastIndex<T>(rows: readonly T[], has: (r: T) => boolean): number {
+  for (let i = rows.length - 1; i >= 0; i--) if (has(rows[i])) return i
+  return -1
+}
+
+const HERO_MARGIN = { top: 8, right: 0, bottom: 0, left: 0 }
+const HERO_Y = { orientation: 'right' as const, tick: AXIS, tickLine: false, axisLine: false, width: 56 }
+
+/** Net worth as a thin line, and when `data` carries it, the investment portfolio as a dashed grey line. */
+export function NetWorthChart({ data, height = 200, ccy = 'RUB', approx }: { data: NetWorthPoint[]; height?: number; ccy?: string; approx?: Record<string, string> }) {
   const hasInvest = data.some((p) => p.invest != null)
+  const lastNet = lastIndex(data, (p) => p.value != null)
   return (
     <div className="flex flex-col gap-3">
-      {hasInvest && <HeroLegend />}
       <div style={{ height }} role="img" aria-label={hasInvest ? 'Net worth and investment portfolio over time' : 'Net worth over time'}>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <ComposedChart data={data} margin={HERO_MARGIN}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis dataKey="date" tick={AXIS} tickLine={false} axisLine={false} minTickGap={64} tickFormatter={(d: string) => formatDate(d, 'short')} />
-            <YAxis tick={AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={(v: number) => formatCompact(v, ccy)} />
+            <YAxis {...HERO_Y} domain={['auto', 'auto']} tickFormatter={(v: number) => formatCompact(v, ccy)} />
             <Tooltip content={<ChartTooltip format={(v) => formatTooltipMoney(v, ccy)} approx={approx} />} />
-            <Area type="monotone" dataKey="value" name="Net worth" stroke="var(--chart-1)" strokeWidth={2.5} fill="var(--chart-1)" fillOpacity={0.14} connectNulls isAnimationActive={false} />
-            {hasInvest && <Line type="monotone" dataKey="invest" name="Invest portfolio" stroke={INVEST_COLOR} strokeWidth={2.5} dot={false} connectNulls isAnimationActive={false} />}
+            {hasInvest && <Line type="monotone" dataKey="invest" name="Invest portfolio" stroke={INVEST_LINE} strokeWidth={1.5} strokeDasharray="4 4" dot={false} connectNulls isAnimationActive={false} />}
+            <Line type="monotone" dataKey="value" name="Net worth" stroke="var(--foreground)" strokeWidth={1.75} dot={endDot(lastNet)} connectNulls isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      {hasInvest && <HeroLegend />}
     </div>
   )
 }
 
-/** The Invest mode's hero chart: the investment portfolio alone, as a green area (it includes the manual monthly points). */
-export function InvestChart({ data, height = 280, ccy = 'RUB', approx }: { data: { date: string; value: number }[]; height?: number; ccy?: string; approx?: Record<string, string> }) {
+/** The Invest mode's hero chart: the investment portfolio alone, as a thin line (it includes the manual monthly points). */
+export function InvestChart({ data, height = 200, ccy = 'RUB', approx }: { data: { date: string; value: number }[]; height?: number; ccy?: string; approx?: Record<string, string> }) {
   return (
     <div style={{ height }} role="img" aria-label="Invest portfolio over time">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <LineChart data={data} margin={HERO_MARGIN}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="date" tick={AXIS} tickLine={false} axisLine={false} minTickGap={64} tickFormatter={(d: string) => formatDate(d, 'short')} />
-          <YAxis tick={AXIS} tickLine={false} axisLine={false} width={64} tickFormatter={(v: number) => formatCompact(v, ccy)} />
+          <YAxis {...HERO_Y} domain={['auto', 'auto']} tickFormatter={(v: number) => formatCompact(v, ccy)} />
           <Tooltip content={<ChartTooltip format={(v) => formatTooltipMoney(v, ccy)} approx={approx} />} />
-          <Area type="monotone" dataKey="value" name="Invest portfolio" stroke={INVEST_COLOR} strokeWidth={2.5} fill={INVEST_COLOR} fillOpacity={0.14} connectNulls isAnimationActive={false} />
-        </AreaChart>
+          <Line type="monotone" dataKey="value" name="Invest portfolio" stroke="var(--foreground)" strokeWidth={1.75} dot={endDot(data.length - 1)} connectNulls isAnimationActive={false} />
+        </LineChart>
       </ResponsiveContainer>
     </div>
   )
@@ -108,18 +124,18 @@ function ShareTooltip({ active, payload, label }: { active?: boolean; payload?: 
   )
 }
 
-/** The invest portfolio's share of net worth as a green line; `data` values are percents (0 to 100). */
-export function ShareChart({ data, height = 280 }: { data: { date: string; value: number }[]; height?: number }) {
+/** The invest portfolio's share of net worth as a line; `data` values are percents (0 to 100). */
+export function ShareChart({ data, height = 200 }: { data: { date: string; value: number }[]; height?: number }) {
   const axis = shareAxis(data.map((p) => p.value))
   return (
     <div style={{ height }} role="img" aria-label="Invest portfolio share of net worth over time">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <LineChart data={data} margin={HERO_MARGIN}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="date" tick={AXIS} tickLine={false} axisLine={false} minTickGap={64} tickFormatter={(d: string) => formatDate(d, 'short')} />
-          <YAxis tick={AXIS} tickLine={false} axisLine={false} width={64} domain={axis.domain} ticks={axis.ticks} tickFormatter={(v: number) => `${percentFmt.format(v)}%`} />
+          <YAxis {...HERO_Y} domain={axis.domain} ticks={axis.ticks} tickFormatter={(v: number) => `${percentFmt.format(v)}%`} />
           <Tooltip content={<ShareTooltip />} />
-          <Line type="monotone" dataKey="value" name="Share of net worth" stroke={INVEST_COLOR} strokeWidth={2.5} dot={false} isAnimationActive={false} />
+          <Line type="monotone" dataKey="value" name="Share of net worth" stroke="var(--foreground)" strokeWidth={1.75} dot={endDot(data.length - 1)} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
     </div>

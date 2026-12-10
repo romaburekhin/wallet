@@ -1,4 +1,6 @@
 import type { AssetClass } from '@/lib/labels'
+import { SYMBOL } from '@/lib/dashboardDisplay'
+import type { DisplayCcy } from '@/lib/displayCurrency'
 import { compareDecimal, decimalAbs, formatDate, formatPercent, roundsToZero } from '@/lib/money'
 import { inWindow, monthTicks, robustBound, weeklyChanges, type ChangeMode, type WeekValue, type WeeklyChange, type WeeklyPeriod } from '@/lib/weeklyChanges'
 
@@ -73,15 +75,15 @@ export function intensityOf(plot: number, bound: number): number {
 }
 
 /** The strongest share of the signal colour mixed into a cell, so text on top stays readable in both themes. */
-export const HEAT_MAX_MIX = 55
-/** Even the faintest non-flat cell gets this much colour, so a small move is still visibly green or red. */
-export const HEAT_MIN_MIX = 8
+export const HEAT_MAX_MIX = 45
+/** Even the faintest non-flat cell gets this much colour, so a small move is still visibly mint or coral. */
+export const HEAT_MIN_MIX = 18
 
 /** CSS background for an intensity: a mix of --positive or --negative into the card colour; flat has none. */
 export function heatBackground(intensity: number): string | undefined {
   if (intensity === 0) return undefined
   const mix = Math.round(HEAT_MIN_MIX + (HEAT_MAX_MIX - HEAT_MIN_MIX) * Math.abs(intensity))
-  const token = intensity > 0 ? '--positive' : '--negative'
+  const token = intensity > 0 ? '--heat-positive' : '--heat-negative'
   return `color-mix(in srgb, var(${token}) ${mix}%, var(--card))`
 }
 
@@ -156,7 +158,7 @@ export function monthLabels(dates: readonly string[]): Map<string, string> {
 }
 
 /**
- * The short text printed in a cell: "+1.2" for percent, "+931" or "+75K" for amounts (the currency is named in the card header).
+ * The short text printed in a cell: "+1.2" for percent, "+931" or "+75K" for amounts, without units (`cellLabel` adds them).
  * Display only; the exact values stay in the tooltip.
  */
 export function compactLabel(change: WeeklyChange, mode: ChangeMode): string {
@@ -167,4 +169,13 @@ export function compactLabel(change: WeeklyChange, mode: ChangeMode): string {
   const value = change.delta as `${number}` as unknown as number
   // Under 1,000 an integer ("-221"); K and M forms keep one decimal. Round first, so 999.7 reads "+1K" like the tooltip's 1,000.
   return compareDecimal(decimalAbs(change.delta), '999.5') < 0 ? smallAmount.format(value) : compactAmount.format(Math.round(value))
+}
+
+/** Cell text with its unit, so the two numbers in a cell can't be confused: "+1.3%" and "+₽69.8K". */
+export function cellLabel(change: WeeklyChange, mode: ChangeMode, ccy: DisplayCcy): string {
+  const text = compactLabel(change, mode)
+  if (!text) return text
+  if (mode === 'percent') return `${text}%`
+  const symbol = SYMBOL[ccy]
+  return /^[+-]/.test(text) ? `${text[0]}${symbol}${text.slice(1)}` : `${symbol}${text}`
 }

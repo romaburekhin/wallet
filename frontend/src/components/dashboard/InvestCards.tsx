@@ -37,7 +37,7 @@ function useRatedInvest(display: Display) {
 
 const NO_WEEKS_TEXT = 'No invest-portfolio weeks yet.'
 
-/** The hero: the invest portfolio now, its week, month and YTD changes, and a chart of its value (green area) or of its share of net worth (line). */
+/** The hero: the invest portfolio now, its week, month and YTD changes, and a chart of its value (area) or of its share of net worth (line). */
 export function InvestHero({ query, shown, display, summaries, latestDate }: { query: UseQueryResult<InvestPoint[]>; shown: DatedAmount[]; display: Display; summaries: readonly Summary[]; latestDate: string }) {
   const hero = useMemo(() => investHero(shown), [shown])
   const area = useMemo(() => investAreaSeries(shown), [shown])
@@ -54,17 +54,25 @@ export function InvestHero({ query, shown, display, summaries, latestDate }: { q
   const share = hero && shares?.get(hero.date)
   const deltas = hero?.deltas.map((d) => ({ ...d, shareChange: shareChange(share, d.date ? shares?.get(d.date) : undefined) }))
   return (
-    <Card className="flex flex-col gap-8">
+    <Card>
       <QueryState query={query} what="the invest portfolio">
         {() =>
           hero ? (
-            <>
-              <NetWorthHero label="Invest portfolio" deltaLabel="Invest portfolio change" ccy={display.ccy} approxRateDate={display.approx[hero.date]} netWorth={hero.value} latestDate={hero.date} deltas={deltas} share={share} action={canShowShare ? <HeroChartSwitch value={chart} onChange={setChart} /> : undefined} />
-              {showShare ? <ShareChart data={shareData} /> : <InvestChart ccy={display.ccy} approx={display.approx} data={area} />}
-            </>
+            <NetWorthHero
+              label="Invest portfolio"
+              deltaLabel="Invest portfolio change"
+              ccy={display.ccy}
+              approxRateDate={display.approx[hero.date]}
+              netWorth={hero.value}
+              latestDate={hero.date}
+              deltas={deltas}
+              share={share}
+              action={canShowShare ? <HeroChartSwitch value={chart} onChange={setChart} /> : undefined}
+              chart={showShare ? <ShareChart data={shareData} height={HERO_HEIGHT} /> : <InvestChart ccy={display.ccy} approx={display.approx} data={area} height={HERO_HEIGHT} />}
+            />
           ) : (
             <>
-              <p className="text-base text-muted-foreground">Invest portfolio</p>
+              <CardTitle>Invest portfolio</CardTitle>
               <EmptyNotice>No invest-portfolio values yet. Flag positions as part of the invest portfolio in a check-in.</EmptyNotice>
             </>
           )
@@ -73,6 +81,8 @@ export function InvestHero({ query, shown, display, summaries, latestDate }: { q
     </Card>
   )
 }
+
+const HERO_HEIGHT = 200
 
 /** The weekly changes as a grid: the invest total, then every asset by size. */
 export function InvestHeatmap({ display, latestDate }: { display: Display; latestDate: string }) {

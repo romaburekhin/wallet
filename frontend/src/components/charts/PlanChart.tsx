@@ -1,7 +1,7 @@
 import { useId, useState, type KeyboardEvent } from 'react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, CardTitle } from '@/components/ui/card'
-import { ACTUAL_COLOR } from '@/lib/chartColors'
+import { ACTUAL_COLOR, PLAN_COLOR } from '@/lib/chartColors'
 import { formatCompact, formatMoney, toPlotNumber } from '@/lib/money'
 import { MONTH_LABELS, diffPercentText, metricOf, type PlanMetric, type PlanRow } from '@/lib/plan'
 import { cn } from '@/lib/utils'
@@ -14,7 +14,6 @@ export type PlanView = 'bars' | 'lines'
 const METRIC_LABEL: Record<PlanMetric, string> = { portfolio: 'Portfolio', interest: 'Interest' }
 const METRICS = Object.keys(METRIC_LABEL) as PlanMetric[]
 const VIEW_LABEL: Record<PlanView, string> = { bars: 'Bars', lines: 'Lines' }
-const PLAN_COLOR = 'var(--chart-1)'
 
 interface Point {
   label: string

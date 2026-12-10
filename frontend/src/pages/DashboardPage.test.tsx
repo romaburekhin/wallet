@@ -91,8 +91,8 @@ describe('BreakdownBars', () => {
         ]}
       />,
     )
-    expect(screen.getByText('75.0%')).toBeTruthy()
-    expect(screen.getByText('25.0%')).toBeTruthy()
+    expect(screen.getByText('(75.0%)')).toBeTruthy()
+    expect(screen.getByText('(25.0%)')).toBeTruthy()
     expect(screen.getAllByText(/%/)).toHaveLength(2)
   })
 })

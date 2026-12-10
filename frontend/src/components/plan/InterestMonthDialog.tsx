@@ -114,7 +114,7 @@ export function InterestMonthEntries({
                                 <span className="text-muted-foreground">Delete?</span>
                                 <Button
                                   size="sm"
-                                  className="bg-negative text-white"
+                                  className="bg-negative text-primary-foreground"
                                   aria-label={`Confirm delete of ${name}`}
                                   autoFocus
                                   disabled={remove.isPending}

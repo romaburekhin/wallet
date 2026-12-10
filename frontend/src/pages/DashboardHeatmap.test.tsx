@@ -75,15 +75,15 @@ describe('Weekly change heatmap card', () => {
     load()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
     const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(titles).toEqual(['Weekly change heatmap', 'Changes by asset class', 'Dynamics by asset class', 'By asset class', 'By currency'])
+    expect(titles).toEqual(['Net worth', 'Weekly change heatmap', 'Changes by asset class', 'Dynamics by asset class', 'By asset class', 'By currency'])
   })
 
   it('colours up and down differently, leaves flat cells neutral, and labels cells with series, week and value', () => {
     load()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
     const [up, down] = cells('Net worth')
-    expect(up.style.background).toContain('--positive')
-    expect(down.style.background).toContain('--negative')
+    expect(up.style.background).toContain('--heat-positive')
+    expect(down.style.background).toContain('--heat-negative')
     expect(up.getAttribute('aria-label')).toBe('Net worth, Nov 9, 2026: +10.0%')
     const flat = cells('Bank accounts')[0]
     expect(flat.style.background).toBe('')
@@ -93,9 +93,10 @@ describe('Weekly change heatmap card', () => {
   it('prints compact values in the cells and switches to rubles', () => {
     load()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-    expect(cells('Net worth')[0].textContent).toBe('+10.0')
+    // Percent mode shows only the percent; rubles mode shows the amount with the percent underneath.
+    expect(cells('Net worth')[0].textContent).toBe('+10.0%')
     fireEvent.click(screen.getByRole('button', { name: 'Show heatmap in rubles' }))
-    expect(cells('Net worth')[0].textContent).toBe('+100K')
+    expect(cells('Net worth')[0].textContent).toBe('+₽100K+10.0%')
     expect(cells('Net worth')[0].getAttribute('aria-label')).toBe('Net worth, Nov 9, 2026: +₽100,000')
   })
 
@@ -108,7 +109,7 @@ describe('Weekly change heatmap card', () => {
     fireEvent.click(period.getByRole('button', { name: 'Last year' }))
     expect(cells('Net worth')[0].textContent).toBe('')
     fireEvent.click(period.getByRole('button', { name: 'Last 3 months' }))
-    expect(cells('Net worth')[0].textContent).toBe('+10.0')
+    expect(cells('Net worth')[0].textContent).toBe('+10.0%')
   })
 
   it('shows a tooltip with the exact value on focus', () => {

@@ -40,17 +40,17 @@ export function NetWorthTrendChart({ points, height = 260 }: { points: TrendPoin
           <XAxis dataKey="date" tick={AXIS} tickLine={false} axisLine={false} minTickGap={64} tickFormatter={(d: string) => formatDate(d, 'short')} />
           <YAxis tick={AXIS} tickLine={false} axisLine={false} width={64} domain={['auto', 'auto']} tickFormatter={(v: number) => formatCompact(v)} />
           <Tooltip content={<TrendTooltip />} />
-          <Line type="monotone" dataKey="value" name="Final" stroke="var(--chart-1)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+          <Line type="monotone" dataKey="value" name="Final" stroke="var(--foreground)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
           <Line
             type="linear"
             dataKey="draft"
             name="This week (draft)"
-            stroke="var(--chart-1)"
+            stroke="var(--foreground)"
             strokeWidth={2}
             strokeDasharray="6 4"
             dot={(p: { cx?: number; cy?: number; index?: number }) =>
               p.index === last && p.cx !== undefined && p.cy !== undefined ? (
-                <circle key={`dot-${p.index}`} cx={p.cx} cy={p.cy} r={6} fill="var(--card)" stroke="var(--chart-1)" strokeWidth={2.5} />
+                <circle key={`dot-${p.index}`} cx={p.cx} cy={p.cy} r={6} fill="var(--card)" stroke="var(--foreground)" strokeWidth={2.5} />
               ) : (
                 <g key={`dot-${p.index}`} />
               )

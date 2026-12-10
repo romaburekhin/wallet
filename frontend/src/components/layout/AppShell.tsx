@@ -17,8 +17,8 @@ const NAV = [
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cn(
-    'flex items-center gap-3 whitespace-nowrap rounded-(--radius) px-3 py-2 text-sm font-medium transition-colors',
-    isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+    'flex items-center gap-2 whitespace-nowrap rounded-[20px] px-3 py-[7px] text-sm text-foreground transition-colors duration-150',
+    isActive ? 'border border-(--pill-border) bg-card' : 'border border-transparent hover:bg-muted',
   )
 }
 
@@ -39,10 +39,10 @@ export function AppShell() {
   const { pathname } = useLocation()
   return (
     <div className="min-h-screen md:flex">
-      <aside className="flex flex-col gap-4 border-b border-border p-3 md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:gap-6 md:border-r md:border-b-0 md:p-5">
+      <aside className="flex flex-col gap-4 border-b border-border p-3 md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:gap-6 md:border-r-0 md:border-b-0 md:px-4 md:py-5">
         <div className="flex items-center justify-between md:block">
           <div className="flex items-center gap-3">
-            <div className="font-display text-xl font-semibold tracking-tight">Wallet</div>
+            <div className="font-display text-xl font-semibold tracking-tight md:pl-1">Wallet</div>
             {USE_MOCKS && <DemoMarker className="md:hidden" />}
           </div>
           <div className="md:hidden">

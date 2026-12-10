@@ -14,5 +14,5 @@ export function Card({ className, ...props }: ComponentProps<'section'>) {
 }
 
 export function CardTitle({ className, ...props }: ComponentProps<'h2'>) {
-  return <h2 className={cn('text-base text-muted-foreground', className)} {...props} />
+  return <h2 className={cn('text-[20px] leading-6 font-normal tracking-[-0.5px] text-card-foreground', className)} {...props} />
 }

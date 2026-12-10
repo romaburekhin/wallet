@@ -29,20 +29,41 @@ interface Props {
   ccy?: string
   /** Set when this week was converted with a neighbouring date's rate: that rate's date (shows a small approximate sign). */
   approxRateDate?: string
+  /** A chart shown to the right of the figures, inside the same card. */
+  chart?: ReactNode
 }
 
-/** One grid row: label, signed amount, percent, baseline date. Delta and percent are exact decimal math on the API strings. */
+/** The sign chip of a change: mint for up, coral for down, plain text when flat. */
+export function ChangeChip({ tone, children }: { tone: 'up' | 'down' | 'flat'; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        'num inline-block rounded-md px-1.5 py-0.5 text-[11px] leading-[13px] font-semibold',
+        tone === 'up' && 'bg-positive-bg text-positive',
+        tone === 'down' && 'bg-negative-bg text-negative',
+        tone === 'flat' && 'bg-muted text-muted-foreground',
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+/** One grid row: label, percent chip, signed amount, baseline date. Delta and percent are exact decimal math on the API strings. */
 function DeltaRow({ netWorth, previous, label, date, latestDate, ccy, shareChange, showShare }: Delta & { netWorth: string; latestDate: string; ccy: string; showShare: boolean }) {
+  const labelCell = (
+    <th scope="row" className="w-[3.25rem] py-[3px] pr-2 text-left text-sm font-normal text-foreground">
+      {label}
+    </th>
+  )
   if (previous === undefined || date === undefined) {
     return (
       <tr>
-        <th scope="row" className="py-0.5 pr-3 text-left text-base font-normal text-muted-foreground">
-          {label}
-        </th>
-        <td className="py-0.5 text-right text-base font-medium text-muted-foreground">—</td>
+        {labelCell}
+        <td className="py-[3px] text-sm text-muted-foreground">—</td>
         <td />
         <td />
-        {showShare && <td className="py-0.5 pl-3 text-right text-sm text-muted-foreground">—</td>}
+        {showShare && <td className="py-[3px] pl-3 text-right text-sm text-muted-foreground">—</td>}
       </tr>
     )
   }
@@ -51,22 +72,16 @@ function DeltaRow({ netWorth, previous, label, date, latestDate, ccy, shareChang
   const pct = !isZero(previous) ? percentOf(delta, decimalAbs(previous)) : undefined
   const flat = isFlat(delta)
   const down = isNegative(delta)
-  const tone = flat ? 'text-muted-foreground' : down ? 'text-negative' : 'text-positive'
   return (
     <tr>
-      <th scope="row" className="py-0.5 pr-3 text-left text-base font-normal text-muted-foreground">
-        {label}
-      </th>
-      <td className={cn('py-0.5 text-right text-base font-medium whitespace-nowrap', tone)}>
-        {!flat && <span aria-hidden>{down ? '▼' : '▲'} </span>}
-        {flat ? 'No change' : formatMoney(delta, ccy, { digits: 0, signed: true })}
-      </td>
-      <td className={cn('py-0.5 pl-3 text-right text-sm whitespace-nowrap', tone)}>{!flat && pct ? formatPercent(pct, true) : null}</td>
-      <td className="py-0.5 pl-3 text-left text-sm whitespace-nowrap text-muted-foreground">
+      {labelCell}
+      <td className="py-[3px] pr-2 whitespace-nowrap">{!flat && pct ? <ChangeChip tone={down ? 'down' : 'up'}>{formatPercent(pct, true)}</ChangeChip> : null}</td>
+      <td className="py-[3px] pr-2 text-sm whitespace-nowrap text-foreground">{flat ? <span className="text-muted-foreground">No change</span> : formatMoney(delta, ccy, { digits: 0, signed: true })}</td>
+      <td className="py-[3px] text-left text-sm whitespace-nowrap text-muted-foreground">
         since {formatMonthDay(date, date.slice(0, 4) !== latestDate.slice(0, 4))}
       </td>
       {showShare && (
-        <td className={cn('py-0.5 pl-3 text-right text-sm whitespace-nowrap', shareChange === undefined || isFlatPoints(shareChange) ? 'text-muted-foreground' : isNegative(shareChange) ? 'text-negative' : 'text-positive')}>
+        <td className={cn('py-[3px] pl-3 text-right text-sm whitespace-nowrap', shareChange === undefined || isFlatPoints(shareChange) ? 'text-muted-foreground' : isNegative(shareChange) ? 'text-negative' : 'text-positive')}>
           {shareChange === undefined ? '—' : formatPoints(shareChange)}
         </td>
       )}
@@ -74,18 +89,17 @@ function DeltaRow({ netWorth, previous, label, date, latestDate, ccy, shareChang
   )
 }
 
-/** The big number with its week, month and year-to-date changes beside it (wrapping under it on a narrow screen). */
-export function NetWorthHero({ share, netWorth, latestDate, deltas = [], label = 'Net worth', deltaLabel = 'Net worth change', ccy = 'RUB', approxRateDate, action }: Props) {
+/** The big number with its week, month and year-to-date changes under it; with `chart`, the chart sits to the right in the same card. */
+export function NetWorthHero({ share, netWorth, latestDate, deltas = [], label = 'Net worth', deltaLabel = 'Net worth change', ccy = 'RUB', approxRateDate, action, chart }: Props) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-base text-muted-foreground">{label}</p>
-        {action}
-      </div>
-      <div className="flex flex-wrap items-center justify-start gap-x-6 gap-y-4">
-        <div className="flex flex-col gap-2">
+    <div className={chart ? 'grid items-start gap-[30px] lg:grid-cols-[minmax(0,425px)_minmax(0,1fr)]' : undefined}>
+      <div className="flex min-w-0 flex-col">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[20px] leading-6 font-normal tracking-[-0.5px]">{label}</h2>
+          {!chart && action}
+        </div>
         <p
-          className="num font-display leading-none"
+          className="num mt-2 font-display leading-[1.1]"
           style={{ fontSize: 'var(--hero-size)', fontWeight: 'var(--hero-weight)', letterSpacing: 'var(--hero-tracking)' }}
         >
           {approxRateDate && (
@@ -95,20 +109,25 @@ export function NetWorthHero({ share, netWorth, latestDate, deltas = [], label =
           )}
           {formatMoney(netWorth, ccy, { digits: 0 })}
         </p>
-        {share !== undefined && <p className="num text-base text-muted-foreground">{formatPercent(share)} of net worth</p>}
-        </div>
+        {share !== undefined && <p className="num mt-1 text-sm text-muted-foreground">{formatPercent(share)} of net worth</p>}
         {deltas.length > 0 && (
-          <div className="max-w-full overflow-x-auto">
-          <table className="num border-separate border-spacing-0" aria-label={deltaLabel}>
-            <tbody>
-              {deltas.map((d) => (
-                <DeltaRow key={d.label} netWorth={netWorth} latestDate={latestDate} {...d} ccy={ccy} showShare={share !== undefined} />
-              ))}
-            </tbody>
-          </table>
+          <div className="mt-4 max-w-full overflow-x-auto">
+            <table className="num border-separate border-spacing-0" aria-label={deltaLabel}>
+              <tbody>
+                {deltas.map((d) => (
+                  <DeltaRow key={d.label} netWorth={netWorth} latestDate={latestDate} {...d} ccy={ccy} showShare={share !== undefined} />
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
+      {chart && (
+        <div className="flex min-w-0 flex-col gap-2 lg:pt-1">
+          {action && <div className="flex justify-end">{action}</div>}
+          {chart}
+        </div>
+      )}
     </div>
   )
 }

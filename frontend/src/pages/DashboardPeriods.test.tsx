@@ -35,7 +35,9 @@ const HISTORY = [
   snap(1, '2025-12-26', '1000000.0000'),
 ]
 
-/** The grid row of a period: its cells' text, in order (label, amount, percent, baseline date). */
+/** The grid row of a period: its cells' text, in order (label, percent chip, amount, baseline date). */
+/** The percent chip of a period row: its tone class says the direction. */
+const chip = (label: string) => screen.getByRole('rowheader', { name: label }).closest('tr')!.children[1].firstElementChild
 const row = (label: string) => {
   const tr = screen.getByRole('rowheader', { name: label }).closest('tr')!
   return Array.from(tr.children).map((c) => (c.textContent ?? '').trim())
@@ -45,10 +47,11 @@ describe('Dashboard period deltas', () => {
   it('shows week, month and year-to-date lines with signed amounts and baseline dates', () => {
     state.list = HISTORY
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-    expect(row('Week')).toEqual(['Week', '▲ +₽100,000', '+7.1%', 'since Nov 9'])
-    expect(row('Month')).toEqual(['Month', '▲ +₽300,000', '+25.0%', 'since Oct 16'])
+    expect(row('Week')).toEqual(['Week', '+7.1%', '+₽100,000', 'since Nov 9'])
+    expect(row('Month')).toEqual(['Month', '+25.0%', '+₽300,000', 'since Oct 16'])
     // The year is shown only when it differs from the latest snapshot's year.
-    expect(row('YTD')).toEqual(['YTD', '▲ +₽500,000', '+50.0%', 'since Dec 26, 2025'])
+    expect(row('YTD')).toEqual(['YTD', '+50.0%', '+₽500,000', 'since Dec 26, 2025'])
+    for (const l of ['Week', 'Month', 'YTD']) expect(chip(l)!.className).toContain('bg-positive-bg')
     expect(screen.queryByText(/arrive in phase 3/)).toBeNull()
     expect(screen.queryByText(/includes liabilities/)).toBeNull()
   })
@@ -56,7 +59,7 @@ describe('Dashboard period deltas', () => {
   it('hides a line that has no baseline', () => {
     state.list = [HISTORY[0], HISTORY[1]] // two weeks: no month and no year baseline
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-    expect(row('Week')[1]).toBe('▲ +₽100,000')
+    expect(row('Week')[2]).toBe('+₽100,000')
     expect(screen.queryByRole('rowheader', { name: 'Month' })).toBeNull()
     expect(screen.queryByRole('rowheader', { name: 'YTD' })).toBeNull()
   })
@@ -64,7 +67,7 @@ describe('Dashboard period deltas', () => {
   it('hides only the year line when the history starts this year', () => {
     state.list = HISTORY.slice(0, 4)
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-    expect(row('Month')[1]).toBe('▲ +₽300,000')
+    expect(row('Month')[2]).toBe('+₽300,000')
     expect(screen.queryByRole('rowheader', { name: 'YTD' })).toBeNull()
   })
 
@@ -80,8 +83,10 @@ describe('Dashboard period deltas', () => {
     window.localStorage.setItem('wallet.displayCurrency', 'USD')
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
     const usd = (v: string) => formatMoney(v, 'USD', { digits: 0, signed: true })
-    expect(row('Week')[1]).toBe(`▲ ${usd('1000')}`)
-    expect(row('Month')[1]).toBe(`▲ ${usd('5000')}`) // converting the RUB delta at one rate would not give this
-    expect(row('YTD')[1]).toBe(`▼ ${usd('-5000')}`)
+    expect(row('Week')[2]).toBe(`${usd('1000')}`)
+    expect(row('Month')[2]).toBe(`${usd('5000')}`) // converting the RUB delta at one rate would not give this
+    expect(row('YTD')[2]).toBe(`${usd('-5000')}`)
+    expect(chip('Week')!.className).toContain('bg-positive-bg')
+    expect(chip('YTD')!.className).toContain('bg-negative-bg')
   })
 })

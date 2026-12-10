@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildHeatmap, compactLabel, heatBackground, intensityOf, monthLabels, type HeatmapSeries } from './changeHeatmap'
+import { buildHeatmap, cellLabel, compactLabel, heatBackground, intensityOf, monthLabels, type HeatmapSeries } from './changeHeatmap'
 import type { WeekValue, WeeklyChange } from './weeklyChanges'
 
 const identity = (v: string) => v
@@ -23,9 +23,23 @@ describe('intensityOf', () => {
 describe('heatBackground', () => {
   it('mixes the signal token into the card colour, stronger for larger moves', () => {
     expect(heatBackground(0)).toBeUndefined()
-    expect(heatBackground(1)).toBe('color-mix(in srgb, var(--positive) 55%, var(--card))')
-    expect(heatBackground(-1)).toBe('color-mix(in srgb, var(--negative) 55%, var(--card))')
-    expect(heatBackground(0.01)).toContain(' 8%')
+    expect(heatBackground(1)).toBe('color-mix(in srgb, var(--heat-positive) 45%, var(--card))')
+    expect(heatBackground(-1)).toBe('color-mix(in srgb, var(--heat-negative) 45%, var(--card))')
+    expect(heatBackground(0.01)).toContain(' 18%')
+  })
+})
+
+describe('cellLabel', () => {
+  const ch = (delta: string, percent?: string): WeeklyChange => ({ date: D[1], previousDate: D[0], delta, percent, plot: 0 })
+  it('puts the unit on percent and amount text', () => {
+    expect(cellLabel(ch('0', '1.3'), 'percent', 'RUB')).toBe('+1.3%')
+    expect(cellLabel(ch('0', '-0.1'), 'percent', 'RUB')).toBe('-0.1%')
+    expect(cellLabel(ch('69800'), 'amount', 'RUB')).toBe('+₽69.8K')
+    expect(cellLabel(ch('-6800'), 'amount', 'USD')).toBe('-$6.8K')
+    expect(cellLabel(ch('931'), 'amount', 'EUR')).toBe('+€931')
+  })
+  it('is empty when percent mode has no percent', () => {
+    expect(cellLabel(ch('100'), 'percent', 'RUB')).toBe('')
   })
 })
 

@@ -319,7 +319,7 @@ export function CheckInPage() {
   const snapshots = useSnapshots()
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-(--gap)">
-      <PageHeader title="Weekly check-in" subtitle="Update rates and balances, review, then finalize the week." />
+      <PageHeader title="Weekly check-in" />
       <QueryState query={snapshots} what="snapshots">
         {(list) => {
           const draft = draftOf(list)

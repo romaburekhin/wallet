@@ -71,7 +71,7 @@ export function Dialog({
   if (!open) return null
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-foreground/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -133,7 +133,7 @@ export function ConfirmDialog({
           <Button variant="outline" onClick={onClose} disabled={pending} data-autofocus={destructive ? true : undefined}>
             Cancel
           </Button>
-          <Button onClick={onConfirm} disabled={pending} className={destructive ? 'bg-negative text-white' : undefined} data-autofocus={destructive ? undefined : true}>
+          <Button onClick={onConfirm} disabled={pending} className={destructive ? 'bg-negative text-primary-foreground' : undefined} data-autofocus={destructive ? undefined : true}>
             {pending ? 'Working…' : confirmLabel}
           </Button>
         </>

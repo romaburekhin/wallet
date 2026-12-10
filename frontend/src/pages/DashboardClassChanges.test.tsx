@@ -39,13 +39,13 @@ function load() {
 
 const table = () => within(screen.getByRole('table', { name: 'Changes by asset class' }))
 const rowOf = (label: string) => table().getByRole('rowheader', { name: label }).closest('tr')!
-/** The text of a row (label, value, week, month, YTD); each period joins its amount and percent cells. */
+/** The text of a row as (label, value, week, month, YTD); a period cell holds its amount and the percent under it. */
 const cells = (label: string) => {
   const c = Array.from(rowOf(label).children).map((e) => (e.textContent ?? '').trim())
-  return [c[0], c[1], c[2] + c[3], c[4] + c[5], c[6] + c[7]]
+  return [c[0], c[4], c[1], c[2], c[3]]
 }
-/** The amount cell of a period (week, month, ytd) in a row: label, value, then amount and percent per period. */
-const amountCell = (label: string, period: 0 | 1 | 2) => rowOf(label).children[2 + 2 * period]
+/** The cell of a period (week, month, ytd) in a row: label, then one cell per period, then the value. */
+const periodCell = (label: string, period: 0 | 1 | 2) => rowOf(label).children[1 + period]
 const money = (v: string, signed = false) => formatMoney(v, 'RUB', { digits: 0, signed })
 
 describe('Changes by asset class card', () => {
@@ -66,12 +66,33 @@ describe('Changes by asset class card', () => {
   it('greys a change that rounds to zero and colours the others', () => {
     load()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-    const [week, month] = [amountCell('Bank accounts', 0), amountCell('Bank accounts', 1)]
+    const [week, month] = [periodCell('Bank accounts', 0), periodCell('Bank accounts', 1)]
     expect(week.textContent).toContain('₽0')
-    expect(week.classList.contains('text-muted-foreground')).toBe(true)
-    expect(week.classList.contains('text-positive')).toBe(false)
-    expect(month.classList.contains('text-positive')).toBe(true)
-    expect(amountCell('Liabilities', 0).classList.contains('text-negative')).toBe(true) // -150k vs -100k: a loss
+    // The amount line is the first span of the text block; flat is muted, a real change is not.
+    const amount = (cell: Element) => cell.querySelector('.flex-col > span')!
+    expect(amount(week).textContent).toContain('₽0')
+    expect(amount(week).parentElement!.classList.contains('text-muted-foreground')).toBe(true)
+    expect(amount(month).parentElement!.classList.contains('text-muted-foreground')).toBe(false)
+    expect(week.querySelector('.bg-positive-bg, .bg-negative-bg')).toBeNull() // flat: no coloured bar
+    expect(month.querySelector('.bg-positive-bg')).toBeTruthy()
+    expect(periodCell('Liabilities', 0).querySelector('.bg-negative-bg')).toBeTruthy() // -150k vs -100k: a loss
+  })
+
+  it('treats a change that rounds to zero as flat, and 0.9 (which rounds to 1) as a change', () => {
+    load()
+    const withLatestCash = (v: string) => state.history.map((h) => {
+      const row = h as { snapshot_id: number; date: string; by_asset_class: { asset_class: string; value_base: string }[] }
+      return row.snapshot_id === 4 ? { ...row, by_asset_class: row.by_asset_class.map((r) => (r.asset_class === 'bank_cash' ? { ...r, value_base: v } : r)) } : row
+    })
+    const original = state.history
+    state.history = withLatestCash('600000.4000') // +0.40 against 600,000
+    const { unmount } = render(<MemoryRouter><DashboardPage /></MemoryRouter>)
+    expect(periodCell('Bank accounts', 0).querySelector('.bg-positive-bg')).toBeNull()
+    unmount()
+    state.history = withLatestCash('600000.9000') // +0.90
+    render(<MemoryRouter><DashboardPage /></MemoryRouter>)
+    expect(periodCell('Bank accounts', 0).querySelector('.bg-positive-bg')).toBeTruthy()
+    state.history = original
   })
 
   it('shows a dash for a missing baseline: a class missing there counts as 0 in the amount, with no percent', () => {
@@ -89,10 +110,9 @@ describe('Changes by asset class card', () => {
     expect(cells('Receivables')[2]).toContain('₽0')
     for (const label of ['Receivables', 'Liabilities']) {
       for (const period of [1, 2] as const) {
-        const cell = amountCell(label, period)
+        const cell = periodCell(label, period)
         expect(cell.textContent).toBe('—')
         expect(cell.querySelector('[title^="Not comparable"]')).toBeTruthy()
-        expect(cell.nextElementSibling!.textContent).toBe('')
       }
     }
     expect(cells('Bonds')[3]).not.toBe('—')
@@ -104,7 +124,11 @@ describe('Changes by asset class card', () => {
     load()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
     const heroTable = within(screen.getByRole('table', { name: 'Net worth change' }))
-    const hero = ['Week', 'Month', 'YTD'].map((l) => Array.from(heroTable.getByRole('rowheader', { name: l }).closest('tr')!.children).slice(1, 3).map((c) => (c.textContent ?? '').replace('▲ ', '').trim()))
+    // Hero rows are (label, percent chip, amount, baseline date).
+    const hero = ['Week', 'Month', 'YTD'].map((l) => {
+      const c = Array.from(heroTable.getByRole('rowheader', { name: l }).closest('tr')!.children).map((e) => (e.textContent ?? '').trim())
+      return [c[2], c[1]]
+    })
     const net = cells('Net worth')
     expect(net[1]).toBe(money('1550000'))
     hero.forEach(([amount, pct], i) => expect(net[2 + i]).toBe(`${amount}${pct}`))
@@ -144,42 +168,54 @@ describe('Changes by asset class card', () => {
 })
 
 describe('Changes by asset class headers', () => {
-  it('names every column: asset class, value, and an amount and a percent column under each period', () => {
+  it('names every sort control: asset class, value, and an amount and a percent button under each period', () => {
     load()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-    const headers = table().getAllByRole('columnheader').map((h) => (h.textContent ?? '').trim())
-    expect(headers).toEqual(['Asset class', 'Value', 'Week', 'Month', 'YTD', '₽Week change', '%Week change, percent', '₽Month change', '%Month change, percent', '₽YTD change', '%YTD change, percent'])
+    expect(table().getAllByRole('columnheader')).toHaveLength(5)
+    for (const name of ['Asset class', 'Week change', 'Week change, percent', 'Month change', 'Month change, percent', 'YTD change', 'YTD change, percent', 'Value']) {
+      expect(table().getByRole('button', { name })).toBeTruthy()
+    }
   })
 
-  it('shows the display currency symbol over the amount columns', () => {
+  it('marks the period header sorted when the sort is by its percent button', () => {
+    load()
+    render(<MemoryRouter><DashboardPage /></MemoryRouter>)
+    const header = table().getByRole('button', { name: 'Week change, percent' }).closest('th')!
+    expect(header.getAttribute('aria-sort')).toBeNull()
+    fireEvent.click(within(header).getByRole('button', { name: 'Week change, percent' }))
+    expect(header.getAttribute('aria-sort')).toBe('descending')
+  })
+
+  it('shows the display currency symbol in the amount cells', () => {
     load()
     const rates: Record<string, string> = { '2025-12-26': '50', '2026-10-16': '100', '2026-11-09': '100', '2026-11-16': '100' }
     state.fx = Object.entries(rates).map(([date, rate]): Point => ({ date, rate_to_base: `${rate}.00000000`, rate_date: date, source: 'cbr' }))
     window.localStorage.setItem('wallet.displayCurrency', 'USD')
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-    expect(table().getAllByRole('columnheader', { name: 'Week change' })[0].textContent).toContain('$')
+    expect(periodCell('Bonds', 0).textContent).toContain('$')
+    expect(rowOf('Bonds').textContent).not.toContain('₽')
   })
 
   it('sorts by a header click: biggest week change first, then smallest, then back; Net worth stays last and the sort is remembered', () => {
     load()
     const labels = () => table().getAllByRole('rowheader').map((h) => h.textContent)
-    const header = () => table().getByRole('columnheader', { name: 'Week change' })
+    const header = () => table().getByRole('button', { name: 'Week change' }).closest('th')!
     const { unmount } = render(<MemoryRouter><DashboardPage /></MemoryRouter>)
     const before = labels()
-    fireEvent.click(within(header()).getByRole('button'))
+    fireEvent.click(within(header()).getByRole('button', { name: 'Week change' }))
     expect(header().getAttribute('aria-sort')).toBe('descending')
     // Week changes: bonds +100,000, crypto +100,000 (new), liabilities -50,000, the rest 0.
     expect(labels().slice(0, 2).sort()).toEqual(['Bonds', 'Crypto'])
     expect(labels().at(-2)).toBe('Liabilities')
     expect(labels().at(-1)).toBe('Net worth')
-    fireEvent.click(within(header()).getByRole('button'))
+    fireEvent.click(within(header()).getByRole('button', { name: 'Week change' }))
     expect(header().getAttribute('aria-sort')).toBe('ascending')
     expect(labels()[0]).toBe('Liabilities')
     expect(labels().at(-1)).toBe('Net worth')
     unmount()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
     expect(header().getAttribute('aria-sort')).toBe('ascending')
-    fireEvent.click(within(header()).getByRole('button'))
+    fireEvent.click(within(header()).getByRole('button', { name: 'Week change' }))
     expect(header().getAttribute('aria-sort')).toBeNull()
     expect(labels()).toEqual(before)
   })

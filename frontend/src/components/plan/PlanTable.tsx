@@ -248,7 +248,7 @@ export function PlanTable({
         <table className="w-full min-w-[44rem] border-collapse text-sm">
           <thead>
             <tr>
-              <th scope="col" colSpan={5} className="border-b-2 px-1.5 pb-1 text-left text-base font-semibold" style={{ borderBottomColor: 'var(--chart-1)' }}>
+              <th scope="col" colSpan={5} className="border-b-2 px-1.5 pb-1 text-left text-base font-semibold" style={{ borderBottomColor: 'var(--plan)' }}>
                 Plan<span aria-hidden>, ₽</span>
                 <span className="sr-only"> group, in rubles</span>
               </th>

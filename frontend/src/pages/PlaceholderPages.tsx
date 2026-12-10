@@ -7,7 +7,7 @@ import { ModeToggle } from '@/components/layout/ThemeControls'
 export function SettingsPage() {
   const currencies = useCurrencies()
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-(--gap)">
+    <div className="flex max-w-3xl flex-col gap-(--gap)">
       <PageHeader title="Settings" />
       <Card className="flex flex-col gap-4">
         <h2 className="text-xl">Appearance</h2>

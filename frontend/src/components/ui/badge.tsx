@@ -9,7 +9,7 @@ const badgeVariants = cva(
       variant: {
         default: 'bg-muted text-foreground',
         outline: 'border border-border text-muted-foreground',
-        primary: 'bg-primary text-primary-foreground',
+        primary: 'bg-highlight text-foreground',
         negative: 'border border-negative text-negative',
       },
     },

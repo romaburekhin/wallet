@@ -148,7 +148,7 @@ function Breakdowns({ snapshot, isolated, onToggle, display }: { snapshot: Summa
       <Card className="flex flex-col gap-5">
         <CardTitle>By currency</CardTitle>
         <QueryState query={detail} what="the breakdown">
-          {(d) => (d.items.length ? <BreakdownSections {...currencyBreakdown(d, convert)} ccy={display.ccy} /> : <EmptyNotice>This snapshot has no items.</EmptyNotice>)}
+          {(d) => (d.items.length ? <BreakdownSections {...currencyBreakdown(d, convert)} ccy={display.ccy} inline /> : <EmptyNotice>This snapshot has no items.</EmptyNotice>)}
         </QueryState>
       </Card>
     </div>
@@ -257,15 +257,15 @@ function DashboardBody({ list, latest, scope, onScope, isolated, setIsolated, ex
         </>
       ) : (
         <>
-        <Card className="flex flex-col gap-8">
+        <Card>
           <NetWorthHero
             ccy={display.ccy}
             approxRateDate={display.approx[latest.date]}
             netWorth={at(latest, latest.totals.net_worth_base)}
             latestDate={latest.date}
             deltas={deltas}
+            chart={<NetWorthChart ccy={display.ccy} approx={display.approx} data={heroData} />}
           />
-          <NetWorthChart ccy={display.ccy} approx={display.approx} data={heroData} />
         </Card>
         <WeeklyHeatmap list={finals} display={display} />
         <ClassChanges finals={finals} isolated={isolated} onToggle={toggle} display={display} />

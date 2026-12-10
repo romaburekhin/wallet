@@ -26,7 +26,7 @@ function formatShare(pct: string): string {
  * The denominator is the sum of the positive buckets; negative buckets show their amount only
  * (no percent, no bar), so shares of the positive buckets always add up to 100%.
  */
-export function BreakdownBars({ items, selected, onSelect, ccy = 'RUB', whole }: { items: BreakdownItem[]; selected?: string | null; onSelect?: (key: string) => void; ccy?: string; whole?: string }) {
+export function BreakdownBars({ items, selected, onSelect, ccy = 'RUB', whole, inline }: { items: BreakdownItem[]; selected?: string | null; onSelect?: (key: string) => void; ccy?: string; whole?: string; inline?: boolean }) {
   // `whole` is the denominator when `items` is only part of the list (the top rows of a long one).
   const denominator = whole ?? decimalSum(items.filter((i) => compareDecimal(i.value, '0') > 0).map((i) => i.value))
   return (
@@ -37,24 +37,46 @@ export function BreakdownBars({ items, selected, onSelect, ccy = 'RUB', whole }:
         return (
           <li key={it.key}>
             <Row onSelect={onSelect && (() => onSelect(it.key))} pressed={onSelect ? selected === it.key : undefined}>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 truncate" title={it.title}>
-                {it.label}
-                {it.note && <span className="num ml-2 text-sm text-muted-foreground">{it.note}</span>}
-                {it.overdrawn && <span className="ml-2 text-sm text-muted-foreground">overdrawn</span>}
-              </span>
-              <span className={cn('num shrink-0 font-medium', isNegative(it.value) && 'text-negative')}>
-                {formatMoney(it.value, ccy, { digits: 0 })}
-                {pct && <span className="ml-2 text-sm font-normal text-muted-foreground">{formatShare(pct)}</span>}
-              </span>
-            </div>
-            {pct && (
-              <div className="h-2 overflow-hidden rounded-[min(var(--radius),0.5rem)] bg-muted" aria-hidden>
-                <div
-                  className="h-full"
-                  style={{ width: `${Math.min(100, Number(pct))}%`, background: it.color }} // geometry only
-                />
+            {inline ? (
+              <div className="grid grid-cols-[3rem_7.5rem_minmax(0,1fr)] items-center gap-3 text-sm">
+                <span className="flex min-w-0 flex-col" title={it.title}>
+                  <span className="truncate">{it.label}</span>
+                  {it.note && <span className="num text-[11px] leading-[13px] text-muted-foreground">{it.note}</span>}
+                  {it.overdrawn && <span className="text-[11px] leading-[13px] text-muted-foreground">overdrawn</span>}
+                </span>
+                <span className={cn('num text-right whitespace-nowrap', isNegative(it.value) && 'text-negative')}>{formatMoney(it.value, ccy, { digits: 0 })}</span>
+                <span className="flex h-3.5 items-center" aria-hidden={!pct}>
+                  {pct ? (
+                    <>
+                      <span className="h-full rounded-[3px]" style={{ width: `${Math.max(2, Math.min(100, Number(pct)))}%`, background: 'var(--bar-fill)' }} />
+                      <span className="num ml-1.5 text-[11px] text-muted-foreground">{formatShare(pct)}</span>
+                    </>
+                  ) : null}
+                </span>
               </div>
+            ) : (
+              <>
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="flex min-w-0 items-center gap-2 truncate" title={it.title}>
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: it.color }} aria-hidden />
+                    <span className="truncate">{it.label}</span>
+                    {it.note && <span className="num ml-1 text-xs text-muted-foreground">{it.note}</span>}
+                    {it.overdrawn && <span className="ml-1 text-xs text-muted-foreground">overdrawn</span>}
+                  </span>
+                  <span className={cn('num shrink-0', isNegative(it.value) && 'text-negative')}>
+                    {formatMoney(it.value, ccy, { digits: 0 })}
+                    {pct && <span className="ml-1.5 text-muted-foreground">({formatShare(pct)})</span>}
+                  </span>
+                </div>
+                {pct && (
+                  <div className="h-1.5 overflow-hidden rounded-[3px] bg-muted" aria-hidden>
+                    <div
+                      className="h-full rounded-[3px]"
+                      style={{ width: `${Math.min(100, Number(pct))}%`, background: 'var(--bar-fill)' }} // geometry only
+                    />
+                  </div>
+                )}
+              </>
             )}
             </Row>
           </li>
@@ -78,6 +100,7 @@ export function BreakdownSections({
   totalLabel = 'Net worth',
   whole,
   footer,
+  inline,
 }: {
   assets: BreakdownItem[]
   liabilities: BreakdownItem[]
@@ -91,20 +114,22 @@ export function BreakdownSections({
   whole?: string
   /** Shown right under the asset bars (the "Show all" toggle). */
   footer?: React.ReactNode
+  /** One compact row per item (code, amount, bar with its share), used for the currency card. */
+  inline?: boolean
 }) {
   return (
     <div className="flex flex-col gap-(--gap)">
-      <BreakdownBars items={assets} selected={selected} onSelect={onSelect} ccy={ccy} whole={whole} />
+      <BreakdownBars items={assets} selected={selected} onSelect={onSelect} ccy={ccy} whole={whole} inline={inline} />
       {footer}
       {liabilities.length > 0 && (
         <>
           <hr className="border-border" />
-          <p className="-mb-3 text-sm text-muted-foreground">Liabilities</p>
+          {!(liabilities.length === 1 && liabilities[0].label === 'Liabilities') && <p className="-mb-3 text-sm text-foreground">Liabilities</p>}
           <BreakdownBars items={liabilities} selected={selected} onSelect={onSelect} ccy={ccy} />
         </>
       )}
       <hr className="border-border" />
-      <div className="flex items-baseline justify-between gap-3 font-semibold">
+      <div className="flex items-baseline justify-between gap-3 text-sm font-semibold">
         <span>{totalLabel}</span>
         <span className="num">{formatMoney(netWorth, ccy, { digits: 0 })}</span>
       </div>
