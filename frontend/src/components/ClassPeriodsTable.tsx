@@ -20,7 +20,7 @@ function barWidth(percent: string | undefined): number {
   return Math.min(40, Math.max(10, Number.isFinite(n) ? n * 1.6 : 10))
 }
 
-/** A period's change as one cell: a small mint or coral bar, the signed amount, and the percent of the baseline under it. */
+/** A period's change as one cell: a small mint or coral bar (the heatmap's full-strength colours, so it reads in every theme), the signed amount, and the percent of the baseline under it. */
 function PeriodCellView({ cell, ccy, className }: { cell: PeriodCell; ccy: string; className: string }) {
   if (cell.kind !== 'value') {
     return (
@@ -38,7 +38,7 @@ function PeriodCellView({ cell, ccy, className }: { cell: PeriodCell; ccy: strin
     <td className={cn('pl-4', className)}>
       <div className="flex items-center gap-2">
         <span className="flex h-2.5 w-10 shrink-0 items-center" aria-hidden>
-          {!flat && <span className={cn('h-2.5 rounded-r-[3px]', down ? 'bg-negative-bg' : 'bg-positive-bg')} style={{ width: barWidth(cell.percent) }} />}
+          {!flat && <span data-bar={down ? 'down' : 'up'} className={cn('h-2.5 rounded-r-[3px]', down ? 'bg-(--heat-negative)' : 'bg-(--heat-positive)')} style={{ width: barWidth(cell.percent) }} />}
         </span>
         <span className={cn('flex flex-col', flat && 'text-muted-foreground')}>
           <span>{formatMoney(cell.delta, ccy, { digits: 0, signed: true })}</span>

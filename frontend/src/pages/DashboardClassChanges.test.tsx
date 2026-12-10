@@ -73,9 +73,9 @@ describe('Changes by asset class card', () => {
     expect(amount(week).textContent).toContain('₽0')
     expect(amount(week).parentElement!.classList.contains('text-muted-foreground')).toBe(true)
     expect(amount(month).parentElement!.classList.contains('text-muted-foreground')).toBe(false)
-    expect(week.querySelector('.bg-positive-bg, .bg-negative-bg')).toBeNull() // flat: no coloured bar
-    expect(month.querySelector('.bg-positive-bg')).toBeTruthy()
-    expect(periodCell('Liabilities', 0).querySelector('.bg-negative-bg')).toBeTruthy() // -150k vs -100k: a loss
+    expect(week.querySelector('[data-bar]')).toBeNull() // flat: no coloured bar
+    expect(month.querySelector('[data-bar="up"]')).toBeTruthy()
+    expect(periodCell('Liabilities', 0).querySelector('[data-bar="down"]')).toBeTruthy() // -150k vs -100k: a loss
   })
 
   it('treats a change that rounds to zero as flat, and 0.9 (which rounds to 1) as a change', () => {
@@ -87,11 +87,11 @@ describe('Changes by asset class card', () => {
     const original = state.history
     state.history = withLatestCash('600000.4000') // +0.40 against 600,000
     const { unmount } = render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-    expect(periodCell('Bank accounts', 0).querySelector('.bg-positive-bg')).toBeNull()
+    expect(periodCell('Bank accounts', 0).querySelector('[data-bar="up"]')).toBeNull()
     unmount()
     state.history = withLatestCash('600000.9000') // +0.90
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-    expect(periodCell('Bank accounts', 0).querySelector('.bg-positive-bg')).toBeTruthy()
+    expect(periodCell('Bank accounts', 0).querySelector('[data-bar="up"]')).toBeTruthy()
     state.history = original
   })
 
