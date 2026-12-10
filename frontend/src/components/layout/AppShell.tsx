@@ -5,7 +5,6 @@ import { cn } from '@/lib/utils'
 import { USE_MOCKS } from '@/api/hooks'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { DemoBanner } from './DemoBanner'
-import { ModeToggle } from './ThemeControls'
 
 const NAV = [
   { to: '/', label: 'Dashboard', Icon: LayoutDashboard, end: true },
@@ -45,9 +44,6 @@ export function AppShell() {
             <div className="font-display text-xl font-semibold tracking-tight md:pl-1">Wallet</div>
             {USE_MOCKS && <DemoMarker className="md:hidden" />}
           </div>
-          <div className="md:hidden">
-            <ModeToggle />
-          </div>
         </div>
         <nav aria-label="Sections" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
           {NAV.map(({ to, label, Icon, end }) => (
@@ -57,10 +53,11 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto hidden flex-col gap-3 md:flex">
-          <ModeToggle className="self-start" />
-          {USE_MOCKS && <DemoMarker className="self-start" />}
-        </div>
+        {USE_MOCKS && (
+          <div className="mt-auto hidden md:flex">
+            <DemoMarker />
+          </div>
+        )}
       </aside>
       <main tabIndex={-1} className="min-w-0 flex-1 outline-none p-4 md:p-8 lg:p-10">
         <DemoBanner />
