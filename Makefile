@@ -28,11 +28,14 @@ migration:     ## make migration m="add positions"
 	docker compose exec backend alembic revision --autogenerate -m "$(m)"
 
 STAMP := $(shell date +%Y%m%d-%H%M)
+BACKUP_DIR ?= backups
 
-backup:        ## dump the database to backups/
-	mkdir -p backups
-	docker compose exec -T db pg_dump -U wallet wallet > backups/wallet-$(STAMP).sql
-	@echo "saved to backups/wallet-$(STAMP).sql"
+backup:        ## dump the database to backups/ (or BACKUP_DIR=...); a failed or empty dump leaves no file
+	mkdir -p "$(BACKUP_DIR)"
+	docker compose exec -T db pg_dump -U wallet wallet > "$(BACKUP_DIR)/.wallet-$(STAMP).tmp" && test -s "$(BACKUP_DIR)/.wallet-$(STAMP).tmp" \
+		|| { rm -f "$(BACKUP_DIR)/.wallet-$(STAMP).tmp"; echo "backup failed" >&2; exit 1; }
+	mv "$(BACKUP_DIR)/.wallet-$(STAMP).tmp" "$(BACKUP_DIR)/wallet-$(STAMP).sql"
+	@echo "saved to $(BACKUP_DIR)/wallet-$(STAMP).sql"
 
 hooks:         ## enable the pre-commit guard (repo identity, no real values)
 	git config core.hooksPath .githooks
