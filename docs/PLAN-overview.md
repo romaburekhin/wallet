@@ -43,11 +43,3 @@ Status: ✅ done · 🟡 in progress · ⬜ not started
 | 8   | Juice the design | A new look made with the Juice-1 design model: a crisper light theme with mint and coral, a "slate" dark theme, a reshaped dashboard, carried over to every page; later a third, light-only "Classic" theme with the old violet colours. | ✅ |
 
 Rows 2.5–2.7, 4.1–4.7, 5.1–5.7 and 6.2 are feedback rounds after Roma's demos; most of them are folded into one row in the full plan.
-
-## Ideas (not planned yet)
-
-| Idea | In one sentence | Where it came from |
-| --- | --- | --- |
-| Compare two snapshots | Pick any two weeks and see what changed between them, row by row. | Full plan, screens; deferred by Roma in phase 3 |
-| Position history | A chart of one position's value over time. | Full plan, screens; deferred by Roma in phase 3 |
-| Settings screen | Currencies, price sources and ticker mapping in one place instead of inline in the check-in. | Full plan, screens |
