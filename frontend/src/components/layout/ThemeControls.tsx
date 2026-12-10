@@ -1,14 +1,15 @@
-import { Moon, Sun } from 'lucide-react'
+import { Moon, Palette, Sun } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTheme, type Mode } from '@/theme/theme'
 
 const MODES: { id: Mode; label: string; Icon: typeof Sun }[] = [
   { id: 'light', label: 'Light theme', Icon: Sun },
   { id: 'dark', label: 'Dark theme', Icon: Moon },
+  { id: 'classic', label: 'Classic theme', Icon: Palette },
 ]
 
 /**
- * Light / dark switch. Until the user picks one, the theme follows the system and the switch shows the theme in effect;
+ * Light / dark / Classic switch. Until the user picks one, the theme follows the system and the switch shows the theme in effect;
  * a click stores the explicit choice.
  */
 export function ModeToggle({ className }: { className?: string }) {

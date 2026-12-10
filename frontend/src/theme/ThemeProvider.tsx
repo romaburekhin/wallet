@@ -21,7 +21,7 @@ function write(key: string, value: string) {
 
 function initialModePref(): ModePref {
   const v = read(KEY_MODE)
-  return v === 'light' || v === 'dark' ? v : 'system'
+  return v === 'light' || v === 'dark' || v === 'classic' ? v : 'system'
 }
 
 const query = '(prefers-color-scheme: dark)'

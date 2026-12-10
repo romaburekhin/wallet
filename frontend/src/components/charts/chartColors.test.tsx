@@ -25,8 +25,8 @@ describe('the Actual colour', () => {
     expect(swatch.className).toContain('border-dashed')
   })
 
-  it('is a green in both themes: the token is defined in the light and the dark palette', () => {
+  it('is a green in every theme: the token is defined in the light, dark and Classic blocks', () => {
     const css = readFileSync('src/index.css', 'utf8')
-    expect(css.match(/--chart-3:\s*#[0-9a-f]{6}/gi)).toHaveLength(2)
+    expect(css.match(/--chart-3:\s*#[0-9a-f]{6}/gi)).toHaveLength(3)
   })
 })

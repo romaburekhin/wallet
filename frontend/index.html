@@ -12,13 +12,17 @@
     />
     <script>
       // Apply saved theme before first paint to avoid a flash. Storage may be blocked, hence try/catch.
+      // Same rules as ThemeProvider: a stored light, dark or classic wins; anything else (or blocked storage) follows the system.
       try {
-        var d = document.documentElement
-        var pref = localStorage.getItem('wallet.mode')
-        var dark =
-          pref === 'dark' ||
-          (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-        d.dataset.mode = dark ? 'dark' : 'light'
+        var pref = null
+        try {
+          pref = localStorage.getItem('wallet.mode')
+        } catch (e) {}
+        var mode = pref
+        if (mode !== 'light' && mode !== 'dark' && mode !== 'classic') {
+          mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        }
+        document.documentElement.dataset.mode = mode
       } catch (e) {}
     </script>
   </head>

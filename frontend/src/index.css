@@ -122,6 +122,48 @@
   --chart-9: #7c79a3;
 }
 
+/*
+ * Classic: a third, light-only theme with the colours from before the Juice redesign (violet accent, lavender page).
+ * Colours only; every colour token of the Juice light block is defined. Set as <html data-mode='classic'> by ThemeProvider.
+ * Contrast adjustments against the original values: --positive and --negative (text on the page, highlight, muted, the soft badge fills and heat cells).
+ */
+[data-mode='classic'] {
+  color-scheme: light;
+  --background: #f3f2fa;
+  --foreground: #1e1b33;
+  --card: #ffffff;
+  --card-foreground: #1e1b33;
+  --muted: #ebe9f7;
+  --muted-foreground: #5d5b77;
+  --border: #e1dff1;
+  --highlight: #dbe8fb;
+  --card-border: transparent;
+  --shadow-card: 0 1px 2px rgb(60 50 140 / 0.06), 0 12px 32px -12px rgb(60 50 140 / 0.18);
+  --primary: #5b4fe0;
+  --primary-foreground: #ffffff;
+  --positive: #0d6a3c;
+  --negative: #a02840;
+  --positive-bg: #e0f6ea;
+  --negative-bg: #fde6ea;
+  --heat-positive: #30c28a;
+  --heat-negative: #f2708a;
+  --pill-border: #d4d1ec;
+  --button-border: #8c86c4;
+  --pill-active: #ffffff;
+  --bar-fill: #c3bdf7;
+  --ring: #5b4fe0;
+  --plan: #8a87b0;
+  --chart-1: #5b4fe0;
+  --chart-2: #f07a5a;
+  --chart-3: #2fae9c;
+  --chart-4: #eaa62c;
+  --chart-5: #e26ba8;
+  --chart-6: #4f9be0;
+  --chart-7: #7fb84a;
+  --chart-8: #9b7bd8;
+  --chart-9: #9d9bb8;
+}
+
 @layer base {
   * {
     border-color: var(--border);

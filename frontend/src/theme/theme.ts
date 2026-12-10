@@ -1,12 +1,14 @@
 import { createContext, useContext } from 'react'
 
-export type ModePref = 'system' | 'light' | 'dark'
-export type Mode = 'light' | 'dark'
+/** `system` follows the OS light/dark setting until a choice is made. */
+export type ModePref = 'system' | 'light' | 'dark' | 'classic'
+/** The theme in effect, as set on <html data-mode>. Classic is a light-only theme of its own. */
+export type Mode = 'light' | 'dark' | 'classic'
 
 export interface ThemeState {
   modePref: ModePref
   setModePref: (m: ModePref) => void
-  /** Resolved light/dark (system preference applied). */
+  /** Resolved theme (system preference applied, so never `system`). */
   mode: Mode
 }
 
