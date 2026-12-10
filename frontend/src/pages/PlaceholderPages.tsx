@@ -31,10 +31,7 @@ export function SettingsPage() {
             </ul>
           )}
         </QueryState>
-        <p className="text-sm text-muted-foreground">
-          Price sources, ticker mapping and the investment-portfolio flag arrive in later phases.
-          {USE_MOCKS && ' The app is currently showing demo data.'}
-        </p>
+        {USE_MOCKS && <p className="text-sm text-muted-foreground">The app is currently showing demo data.</p>}
       </Card>
     </div>
   )
