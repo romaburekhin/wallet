@@ -213,16 +213,6 @@ export function percentOf(part: string, whole: string, digits = 2): string {
   return fromScaled((x.a * 100n * 10n ** BigInt(digits)) / x.b, digits)
 }
 
-/** Formats a change in percentage points, signed, one decimal: "+0.4 pp". */
-export function formatPoints(points: string): string {
-  const n = nf({ minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(points as Decimal)
-  return `${n} pp`
-}
-
-/** True when a pp change displays as zero at one decimal (|change| < 0.05). */
-export function isFlatPoints(points: string): boolean {
-  return compareDecimal(decimalAbs(points), '0.05') < 0
-}
 
 /** Formats a percent decimal string: "12.3%". */
 export function formatPercent(percent: string, signed = false): string {

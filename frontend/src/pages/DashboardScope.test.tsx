@@ -336,16 +336,15 @@ describe('a week without a rate', () => {
 
 describe('Invest share of net worth', () => {
   const shareText = () => screen.getByText(/% of net worth$/).textContent
-  const weekShareChange = () => within(screen.getByRole('table', { name: 'Invest portfolio change' })).getByRole('row', { name: /Week/ }).lastElementChild!.textContent
-
   it('is the same in RUB and USD, because it is computed from base values and not from converted ones', async () => {
     await renderInvest()
-    const rub = { share: shareText(), week: weekShareChange() }
-    expect(rub.share).toMatch(/^\d+\.\d% of net worth$/)
-    expect(rub.week).toMatch(/^[+-]?\d+\.\d pp$/)
+    const rub = shareText()
+    expect(rub).toMatch(/^\d+\.\d% of net worth$/)
+    // The share's change in percentage points is not shown.
+    expect(screen.queryByText(/ pp$/)).toBeNull()
     switchTo('USD')
     await waitFor(() => expect(hero.invest?.ccy).toBe('USD'))
-    expect({ share: shareText(), week: weekShareChange() }).toEqual(rub)
+    expect(shareText()).toBe(rub)
   })
 
   it('is left out of the hero when net worth is not positive', async () => {

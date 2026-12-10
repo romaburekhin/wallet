@@ -1,4 +1,4 @@
-import { decimalAbs, decimalSub, formatDate, formatMoney, formatMonthDay, formatPercent, formatPoints, isFlat, isFlatPoints, isNegative, isZero, percentOf } from '@/lib/money'
+import { decimalAbs, decimalSub, formatDate, formatMoney, formatMonthDay, formatPercent, isFlat, isNegative, isZero, percentOf } from '@/lib/money'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -8,8 +8,6 @@ export interface Delta {
   previous?: string
   /** Date of the baseline snapshot (YYYY-MM-DD), shown as "since Nov 14". */
   date?: string
-  /** Invest mode: change of the invest share in percentage points ("0.4"); undefined shows a dash when a share is shown. */
-  shareChange?: string
 }
 
 interface Props {
@@ -50,7 +48,7 @@ export function ChangeChip({ tone, children }: { tone: 'up' | 'down' | 'flat'; c
 }
 
 /** One grid row: label, percent chip, signed amount, baseline date. Delta and percent are exact decimal math on the API strings. */
-function DeltaRow({ netWorth, previous, label, date, latestDate, ccy, shareChange, showShare }: Delta & { netWorth: string; latestDate: string; ccy: string; showShare: boolean }) {
+function DeltaRow({ netWorth, previous, label, date, latestDate, ccy }: Delta & { netWorth: string; latestDate: string; ccy: string }) {
   const labelCell = (
     <th scope="row" className="w-[3.25rem] py-[3px] pr-2 text-left text-sm font-normal text-foreground">
       {label}
@@ -63,7 +61,6 @@ function DeltaRow({ netWorth, previous, label, date, latestDate, ccy, shareChang
         <td className="py-[3px] text-sm text-muted-foreground">—</td>
         <td />
         <td />
-        {showShare && <td className="py-[3px] pl-3 text-right text-sm text-muted-foreground">—</td>}
       </tr>
     )
   }
@@ -80,11 +77,6 @@ function DeltaRow({ netWorth, previous, label, date, latestDate, ccy, shareChang
       <td className="py-[3px] text-left text-sm whitespace-nowrap text-muted-foreground">
         since {formatMonthDay(date, date.slice(0, 4) !== latestDate.slice(0, 4))}
       </td>
-      {showShare && (
-        <td className={cn('py-[3px] pl-3 text-right text-sm whitespace-nowrap', shareChange === undefined || isFlatPoints(shareChange) ? 'text-muted-foreground' : isNegative(shareChange) ? 'text-negative' : 'text-positive')}>
-          {shareChange === undefined ? '—' : formatPoints(shareChange)}
-        </td>
-      )}
     </tr>
   )
 }
@@ -115,7 +107,7 @@ export function NetWorthHero({ share, netWorth, latestDate, deltas = [], label =
             <table className="num border-separate border-spacing-0" aria-label={deltaLabel}>
               <tbody>
                 {deltas.map((d) => (
-                  <DeltaRow key={d.label} netWorth={netWorth} latestDate={latestDate} {...d} ccy={ccy} showShare={share !== undefined} />
+                  <DeltaRow key={d.label} netWorth={netWorth} latestDate={latestDate} {...d} ccy={ccy} />
                 ))}
               </tbody>
             </table>

@@ -15,7 +15,7 @@ import { SYMBOL, type Display, type Mode } from '@/lib/dashboardDisplay'
 import { investAreaSeries, investHero, type DatedAmount } from '@/lib/heroSeries'
 import { withRates, type InvestHistory } from '@/lib/investAssets'
 import { buildInvestHeatmap } from '@/lib/investHeatmap'
-import { investShares, shareChange } from '@/lib/investShare'
+import { investShares } from '@/lib/investShare'
 import { useInvestHeroChart } from '@/lib/investHeroChart'
 import { MIN_SHARE_POINTS, investShareSeries, sharePlotData } from '@/lib/investShareSeries'
 import { investPeriods } from '@/lib/investPeriods'
@@ -41,18 +41,12 @@ const NO_WEEKS_TEXT = 'No invest-portfolio weeks yet.'
 export function InvestHero({ query, shown, display, summaries, latestDate }: { query: UseQueryResult<InvestPoint[]>; shown: DatedAmount[]; display: Display; summaries: readonly Summary[]; latestDate: string }) {
   const hero = useMemo(() => investHero(shown), [shown])
   const area = useMemo(() => investAreaSeries(shown), [shown])
-  const shares = useMemo(() => {
-    if (!hero) return undefined
-    const dates = [hero.date, ...hero.deltas.flatMap((d) => (d.date ? [d.date] : []))]
-    return investShares(query.data ?? [], summaries, dates)
-  }, [hero, query.data, summaries])
+  const share = useMemo(() => (hero ? investShares(query.data ?? [], summaries, [hero.date]).get(hero.date) : undefined), [hero, query.data, summaries])
   // The chart shows the whole history and the share line covers the same range. The switcher depends on all the points.
   const shareData = useMemo(() => sharePlotData(investShareSeries(query.data ?? [], summaries, 'All', latestDate)), [query.data, summaries, latestDate])
   const canShowShare = shareData.length >= MIN_SHARE_POINTS
   const [chart, setChart] = useInvestHeroChart()
   const showShare = canShowShare && chart === 'share'
-  const share = hero && shares?.get(hero.date)
-  const deltas = hero?.deltas.map((d) => ({ ...d, shareChange: shareChange(share, d.date ? shares?.get(d.date) : undefined) }))
   return (
     <Card>
       <QueryState query={query} what="the invest portfolio">
@@ -65,7 +59,7 @@ export function InvestHero({ query, shown, display, summaries, latestDate }: { q
               approxRateDate={display.approx[hero.date]}
               netWorth={hero.value}
               latestDate={hero.date}
-              deltas={deltas}
+              deltas={hero.deltas}
               share={share}
               action={canShowShare ? <HeroChartSwitch value={chart} onChange={setChart} /> : undefined}
               chart={showShare ? <ShareChart data={shareData} height={HERO_HEIGHT} /> : <InvestChart ccy={display.ccy} approx={display.approx} data={area} height={HERO_HEIGHT} />}
