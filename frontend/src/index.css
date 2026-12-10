@@ -17,6 +17,8 @@
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-pill-active: var(--pill-active);
+  --color-button-border: var(--button-border);
+  --color-pill-border: var(--pill-border);
   --color-positive-bg: var(--positive-bg);
   --color-negative-bg: var(--negative-bg);
   --color-ring: var(--ring);
@@ -66,6 +68,8 @@
   --heat-positive: #1fae77;
   --heat-negative: #ea6455;
   --pill-border: #d6d9de;
+  /* Outline buttons: a visible edge on white cards. */
+  --button-border: #b9bfc8;
   --pill-active: #ffffff;
   --bar-fill: #9fe0c4;
   --ring: #111111;
@@ -101,6 +105,8 @@
   --heat-positive: #2a9d6f;
   --heat-negative: #c0554a;
   --pill-border: #3a4452;
+  /* Outline buttons: at least 3:1 against the card so they read as controls. */
+  --button-border: #667285;
   --pill-active: #323b47;
   --bar-fill: #1f6a4c;
   --ring: #ededed;
