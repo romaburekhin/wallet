@@ -19,9 +19,11 @@ It runs locally, for one person. It is also a learning project: almost all of th
 
 ![Plan vs actual](docs/screenshots/plan.png)
 
-Light and dark themes follow the system or can be picked by hand.
+There are three themes: light and dark follow the system until you pick one in Settings, and Classic is a light theme in the violet colours of the first design.
 
-![Dashboard, dark theme](docs/screenshots/dashboard-dark.png)
+| Dark | Classic |
+| --- | --- |
+| ![Dashboard, dark theme](docs/screenshots/dashboard-dark.png) | ![Dashboard, Classic theme](docs/screenshots/dashboard-classic.png) |
 
 ## Try it
 

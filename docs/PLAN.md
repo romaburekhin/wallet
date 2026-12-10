@@ -30,8 +30,8 @@ What went wrong in the previous attempt (MyWallet on Streamlit):
 |---|---|
 | Scope | Portfolio + weekly snapshots, plan vs actual for investments |
 | Input model | Update balances and quantities only. Cash flows (contributions, withdrawals, income) were built in phase 2 and **removed** on Roma's request on 2026-11-15 |
-| Users and devices | Roma only. **MVP on the laptop only**, phone later as a separate phase |
-| Where it runs | MVP locally (`docker compose up`). Cloud, login and PWA come in the "Mobile access" phase |
+| Users and devices | Roma only, **laptop only**; a phone version (the former "Mobile access" phase) was dropped on 2026-12-10 |
+| Where it runs | Locally (`docker compose up`). No cloud hosting, login or PWA |
 | Prices | Automatic: CBR FX rates, MOEX ISS, CoinGecko. Manual input as a fallback. Separate phase after the core |
 | Stack | FastAPI (Python) + React/TypeScript |
 | Agents | Subagents with roles. The main session is the tech lead and does the final code review. Roma reviews the product: demos and reconciling numbers |
@@ -54,11 +54,9 @@ What went wrong in the previous attempt (MyWallet on Streamlit):
 
 **Backend:** Python 3.12, `uv`, FastAPI, SQLAlchemy 2.0, Alembic (migrations), Pydantic v2, pytest, ruff. Money is stored as `NUMERIC`/`Decimal`, never float. Business logic (conversion to the base currency, aggregates, plan vs actual) lives in a separate `services/` layer with unit tests, not in the routers.
 
-**Frontend:** React 19 + TypeScript + Vite, Tailwind + shadcn/ui, TanStack Query, React Router, Recharts. API types are generated from the backend's OpenAPI schema (`openapi-typescript`). This is the **contract** between the backend and frontend agents. Desktop-first, with fluid layouts where possible so a phone layout later is not a rewrite.
+**Frontend:** React 19 + TypeScript + Vite, Tailwind + shadcn/ui, TanStack Query, React Router, Recharts. API types are generated from the backend's OpenAPI schema (`openapi-typescript`). This is the **contract** between the backend and frontend agents. Desktop-first.
 
 **Running locally:** `docker compose up` starts Postgres, the backend and the frontend. Data lives in a Docker volume, plus `make backup` dumps the DB to a file.
-
-**Later, in the "Mobile access" phase:** one Docker image (FastAPI serves the API and the built frontend) on Render + Neon Postgres (EU) or a VPS. Single-user auth (login and password, httpOnly cookie), PWA. The host is chosen then.
 
 **Repository:** monorepo, git + private GitHub, CI on GitHub Actions (ruff, pytest, tsc, eslint, build).
 
@@ -158,14 +156,13 @@ The main session acts as **tech lead/orchestrator**: owns the plan, splits work 
 | 6 | **Switch-over** | Roma | 2–3 weeks in parallel with the spreadsheet, reconciling totals, then the spreadsheet is frozen. Started 2026-11-23, first parallel check-in 2026-11-28. **Done 2026-12-07:** totals reconciled, the spreadsheet is frozen | |
 | 6.1 | **Interest received as entries** | agents | Done 2026-11-29: a month's interest received is the sum of payouts by category (bank rate for foreign currencies), month dialog on the Plan page, year summary by category. Spec `docs/superpowers/specs/2026-11-29-interest-entries-design.md` | During the switch-over |
 | 7 | **GitHub publication** | backend-dev ∥ frontend-dev, tech lead | Public repo with a clean history, README, MIT license, screenshots, release v1.0.0. A fresh database starts with removable demo data (banner "Remove demo data"); `make demo` runs a side copy. Done 2026-12-07. Spec `docs/superpowers/specs/2026-12-07-public-release-design.md` | |
-| 8 | **Juice the design** | frontend-dev, tech lead | A new look made with Juice-1 (an AI design model): a light theme on a grey page with white cards, mint/coral for up/down, Roboto, and a "slate" dark theme; the dashboard reshaped (net worth and chart in one card, heatmap cells with both units, a class table with bars), the other pages carried over. Spike reviewed by Roma 2026-12-09. **Done 2026-12-10**: the theme switch is light/dark (following the system until a choice), heatmap cells in percent mode show only the percent. Spec `docs/superpowers/specs/2026-12-09-juice-design-design.md` | Roma picked the look from a live spike |
-| 9 | **Mobile access** (later) | backend-dev, frontend-dev, tech lead | Hosting, login, responsive layout and PWA, mobile check-in | When Roma decides it's time |
+| 8 | **Juice the design** | frontend-dev, tech lead | A new look made with Juice-1 (an AI design model): a light theme on a grey page with white cards, mint/coral for up/down, Roboto, and a "slate" dark theme; the dashboard reshaped (net worth and chart in one card, heatmap cells with both units, a class table with bars), the other pages carried over. Spike reviewed by Roma 2026-12-09. **Done 2026-12-10**: the theme switch is light/dark (following the system until a choice), then a third light-only Classic theme in the old violet colours; the switch lives in Settings, heatmap cells in percent mode show only the percent. Spec `docs/superpowers/specs/2026-12-09-juice-design-design.md` | Roma picked the look from a live spike |
 
 ---
 
 ## 8. Open questions
 
-Resolved: bond valuation (MOEX market price without accrued interest, face value as fallback), US shares (Yahoo exchange close; blocked or delisted ones stay manual), investment portfolio composition (without the manual adjustment; all bonds included), liabilities (`liability`), folder rename, phone postponed, project language (English).
+Resolved: bond valuation (MOEX market price without accrued interest, face value as fallback), US shares (Yahoo exchange close; blocked or delisted ones stay manual), investment portfolio composition (without the manual adjustment; all bonds included), liabilities (`liability`), folder rename, phone version dropped, project language (English).
 
 Still open (can be answered along the way; each has a default):
 1. **"Interest fact"**: are coupons, dividends and deposit interest recorded before or after tax? *Default: as entered today (after they hit the account).*
