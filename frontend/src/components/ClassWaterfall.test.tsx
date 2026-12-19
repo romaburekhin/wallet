@@ -166,7 +166,7 @@ describe('ClassWaterfall drill-down', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
-  it('draws asset rows smaller, indented, with the same bar shape, a pale fill with a sign-coloured edge, and a tooltip', () => {
+  it('draws asset rows smaller, indented, with the same bar shape, a paler fill than the class, and a tooltip', () => {
     show(rows())
     fireEvent.click(button('Shares'))
     fireEvent.click(button('Bonds'))
@@ -179,14 +179,12 @@ describe('ClassWaterfall drill-down', () => {
     expect(bar(li).className).toContain('h-3.5')
     expect(bar(li).className).toContain('rounded-[3px]')
     expect(bar(li).style.width).toContain('max(3px')
-    // Paler than a class bar (55%), with an edge, so assets do not blend into their class.
-    expect(bar(li).style.background).toContain('var(--heat-positive) 18%')
-    expect(bar(li).style.boxShadow).toContain('var(--heat-positive) 80%')
+    // Paler than a class bar (55%), so assets do not blend into their class.
+    expect(bar(li).style.background).toContain('var(--heat-positive) 30%')
     expect(bar(li).closest('[aria-hidden]')).not.toBeNull()
     expect(within(li).getByText(money('70000')).className).toContain('text-positive')
     const loss = screen.getByText('Large Bank').closest('li')!
-    expect(bar(loss).style.background).toContain('var(--heat-negative) 18%')
-    expect(bar(loss).style.boxShadow).toContain('var(--heat-negative) 80%')
+    expect(bar(loss).style.background).toContain('var(--heat-negative) 30%')
     expect(within(loss).getByText(money('-40000')).className).toContain('text-negative')
     // The faint start line runs through asset rows too.
     expect(li.querySelector('.bg-border')).not.toBeNull()
