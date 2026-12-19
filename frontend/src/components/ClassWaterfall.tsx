@@ -11,6 +11,9 @@ const ROW = 'grid grid-cols-[minmax(6.5rem,150px)_minmax(0,1fr)_minmax(5rem,110p
 
 const STEP_FILL = (down: boolean) => `color-mix(in oklab, var(--heat-${down ? 'negative' : 'positive'}) 55%, var(--card))`
 const FULL_FILL = (down: boolean) => `var(--heat-${down ? 'negative' : 'positive'})`
+/** Asset bars inside an open class: a pale fill with a sign-coloured edge, so they stand apart from the class bars. */
+const ASSET_FILL = (down: boolean) => `color-mix(in oklab, var(--heat-${down ? 'negative' : 'positive'}) 18%, var(--card))`
+const ASSET_EDGE = (down: boolean) => `color-mix(in oklab, var(--heat-${down ? 'negative' : 'positive'}) 80%, var(--card))`
 
 interface Scale {
   /** Where a running total sits across the bar column, 0 to 100 (percent). */
@@ -30,7 +33,7 @@ function scaleOf(steps: readonly WaterfallStep[], net: number, open: ReadonlySet
 const FLAT_FILL = 'color-mix(in oklab, var(--muted-foreground) 45%, var(--card))'
 
 /** The bar column of a row: the faint start line, and a bar from `from` to `to`. */
-function BarCell({ scale, from, to, fill, thin = false, children }: { scale: Scale; from: number; to: number; fill: string; thin?: boolean; children?: ReactNode }) {
+function BarCell({ scale, from, to, fill, edge, thin = false, children }: { scale: Scale; from: number; to: number; fill: string; edge?: string; thin?: boolean; children?: ReactNode }) {
   return (
     <div className="relative h-full">
       <div className="absolute inset-0" aria-hidden>
@@ -39,7 +42,7 @@ function BarCell({ scale, from, to, fill, thin = false, children }: { scale: Sca
           data-bar
           className={cn('absolute top-1/2 -translate-y-1/2 rounded-[3px]', thin ? 'h-3.5' : 'h-5')}
           // The 3px minimum width must not push a bar at the right edge past the column.
-          style={{ left: `min(${scale.at(Math.min(from, to))}%, calc(100% - 3px))`, width: `max(3px, ${scale.span(from, to)}%)`, background: fill }}
+          style={{ left: `min(${scale.at(Math.min(from, to))}%, calc(100% - 3px))`, width: `max(3px, ${scale.span(from, to)}%)`, background: fill, boxShadow: edge ? `inset 0 0 0 1.5px ${edge}` : undefined }}
         />
       </div>
       {children}
@@ -149,7 +152,7 @@ export function ClassWaterfall({ data, period, ccy, startDate, endDate }: { data
                       <span className="min-w-0 truncate pl-5" title={c.title ?? c.label}>
                         {c.label}
                       </span>
-                      <BarCell thin scale={scale} from={c.from} to={c.to} fill={STEP_FILL(isNegative(c.delta))} />
+                      <BarCell thin scale={scale} from={c.from} to={c.to} fill={ASSET_FILL(isNegative(c.delta))} edge={ASSET_EDGE(isNegative(c.delta))} />
                       <span className={cn('text-right text-sm', isNegative(c.delta) ? 'text-negative' : 'text-positive')}>{signed(c.delta)}</span>
                     </li>
                   ))}
