@@ -1,15 +1,14 @@
 // "Changes by asset class" in the dashboard's Invest mode: class rows that expand into their assets.
-import { periodCell, type PeriodCell, type PeriodKey, type PeriodRow } from '@/lib/classPeriods'
+import { periodBaselines, periodCells, type PeriodRow } from '@/lib/classPeriods'
 import { assetLabel, assetTitle, assetWeeks, classGroups, totalWeeks, weekTotal, weeksOldestFirst, type InvestHistory, type InvestWeek } from '@/lib/investAssets'
 import { ASSET_CLASS_LABEL, type AssetClass } from '@/lib/labels'
 import { isZero } from '@/lib/money'
-import { periodBaseline } from '@/lib/periods'
 import type { WeekValue } from '@/lib/weeklyChanges'
 
 /**
  * The rows of the Invest "Changes by asset class" table: one per class (largest first), each with its assets as children,
- * then the Invest portfolio total. The latest week is the newest position-level week; Week is the one before it, Month and
- * YTD use the same `periodBaseline` rule as the hero, over the position-level weeks. A period with no such week is "none".
+ * then the Invest portfolio total. The latest week is the newest position-level week; Week is the one before it, Month,
+ * 3M, 6M and YTD use the same `periodBaseline` rule as the hero, over the position-level weeks. A period with no such week is "none".
  * Each value is converted at its own week's date and then subtracted. A class or asset that is zero or absent in the
  * latest week and at every baseline has no row.
  */
@@ -18,17 +17,9 @@ export function investPeriods(history: InvestHistory, convert: (valueBase: strin
   const latest = weeks[weeks.length - 1]
   if (!latest) return []
   const dates = weeks.map((w) => ({ date: w.date }))
-  const baselines: Record<PeriodKey, string | undefined> = {
-    week: weeks[weeks.length - 2]?.date,
-    month: periodBaseline(dates, latest.date, 'month')?.date,
-    ytd: periodBaseline(dates, latest.date, 'ytd')?.date,
-  }
+  const baselines = periodBaselines(dates, latest.date, weeks[weeks.length - 2]?.date)
   const shown: InvestWeek[] = [latest, ...Object.values(baselines).map((d) => weeks.find((w) => w.date === d))].filter((w): w is InvestWeek => w !== undefined)
-  const cellsFor = (series: readonly WeekValue[], cls?: AssetClass): Record<PeriodKey, PeriodCell> => ({
-    week: periodCell(series, baselines.week, latest.date, convert, cls),
-    month: periodCell(series, baselines.month, latest.date, convert, cls),
-    ytd: periodCell(series, baselines.ytd, latest.date, convert, cls),
-  })
+  const cellsFor = (series: readonly WeekValue[], cls?: AssetClass) => periodCells(series, baselines, latest.date, convert, cls)
   const valueAt = (series: readonly WeekValue[], date: string) => series.find((w) => w.date === date)?.value
   const usedIn = (series: readonly WeekValue[]) => shown.some((w) => {
     const v = valueAt(series, w.date)

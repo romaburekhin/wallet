@@ -39,13 +39,13 @@ function load() {
 
 const table = () => within(screen.getByRole('table', { name: 'Changes by asset class' }))
 const rowOf = (label: string) => table().getByRole('rowheader', { name: label }).closest('tr')!
-/** The text of a row as (label, value, week, month, YTD); a period cell holds its amount and the percent under it. */
+/** The text of a row as (label, value, week, month, YTD); a period cell holds its amount and the percent under it. The 3M and 6M cells sit between month and YTD. */
 const cells = (label: string) => {
   const c = Array.from(rowOf(label).children).map((e) => (e.textContent ?? '').trim())
-  return [c[0], c[4], c[1], c[2], c[3]]
+  return [c[0], c[6], c[1], c[2], c[5]]
 }
-/** The cell of a period (week, month, ytd) in a row: label, then one cell per period, then the value. */
-const periodCell = (label: string, period: 0 | 1 | 2) => rowOf(label).children[1 + period]
+/** The cell of a period (week, month, ytd) in a row: label, then one cell per period (week, month, 3M, 6M, YTD), then the value. */
+const periodCell = (label: string, period: 0 | 1 | 2) => rowOf(label).children[[1, 2, 5][period]]
 const money = (v: string, signed = false) => formatMoney(v, 'RUB', { digits: 0, signed })
 
 describe('Changes by asset class card', () => {
@@ -171,8 +171,8 @@ describe('Changes by asset class headers', () => {
   it('names every sort control: asset class, value, and an amount and a percent button under each period', () => {
     load()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-    expect(table().getAllByRole('columnheader')).toHaveLength(5)
-    for (const name of ['Asset class', 'Week change', 'Week change, percent', 'Month change', 'Month change, percent', 'YTD change', 'YTD change, percent', 'Value']) {
+    expect(table().getAllByRole('columnheader')).toHaveLength(7)
+    for (const name of ['Asset class', 'Week change', 'Week change, percent', 'Month change', 'Month change, percent', '3M change', '3M change, percent', '6M change', '6M change, percent', 'YTD change', 'YTD change, percent', 'Value']) {
       expect(table().getByRole('button', { name })).toBeTruthy()
     }
   })

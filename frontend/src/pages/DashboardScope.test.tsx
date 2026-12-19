@@ -203,10 +203,10 @@ describe('Invest mode cards', () => {
     const lbnk = within(table).getByRole('rowheader', { name: 'Large Bank, Shares' })
     expect(lbnk.getAttribute('title')).toBe('Large Bank (LBNK)')
     expect(shares.getAttribute('aria-controls')!.split(' ')).toContain(lbnk.parentElement!.id)
-    // One cell for each of week, month and YTD (amount and percent together), then the value.
-    expect(within(lbnk.parentElement!).getAllByRole('cell')).toHaveLength(4)
+    // One cell for each of week, month, 3M, 6M and YTD (amount and percent together), then the value.
+    expect(within(lbnk.parentElement!).getAllByRole('cell')).toHaveLength(6)
     // The mock history has no month or YTD baseline for a week that old a year back: YTD is a dash.
-    expect(within(lbnk.parentElement!).getAllByRole('cell')[2].textContent).toBe('—')
+    expect(within(lbnk.parentElement!).getAllByRole('cell')[4].textContent).toBe('—')
     fireEvent.click(shares)
     expect(rows().slice(1)).toEqual(['Bonds', 'Funds', 'Shares', 'Invest portfolio'])
   })
@@ -309,7 +309,7 @@ describe('Invest mode in another currency', () => {
     const table = await screen.findByRole('table', { name: 'Changes by asset class' })
     const total = within(table).getByRole('rowheader', { name: 'Invest portfolio' }).parentElement!
     const cells = within(total).getAllByRole('cell')
-    expect(cells[3].textContent).toBe(formatMoney(latestUsd, 'USD', { digits: 0 }))
+    expect(cells[5].textContent).toBe(formatMoney(latestUsd, 'USD', { digits: 0 }))
     // The week change is the difference of the two converted values, not the converted difference.
     expect(cells[0].textContent).toContain(formatMoney(decimalSub(latestUsd, previousUsd), 'USD', { digits: 0, signed: true }))
     // The hero series is converted point by point too.

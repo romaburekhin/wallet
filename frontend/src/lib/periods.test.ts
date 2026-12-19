@@ -37,6 +37,24 @@ describe('periodBaseline month', () => {
   })
 })
 
+describe('periodBaseline 3 and 6 months', () => {
+  it('takes the newest snapshot on or before the same day 3 or 6 months back', () => {
+    const finals = f('2026-11-16', '2026-08-17', '2026-08-16', '2026-08-09', '2026-05-16', '2026-05-09')
+    expect(periodBaseline(finals, '2026-11-16', 'm3')?.date).toBe('2026-08-16')
+    expect(periodBaseline(finals, '2026-11-16', 'm6')?.date).toBe('2026-05-16')
+  })
+
+  it('crosses the year and clamps at month end', () => {
+    expect(periodBaseline(f('2026-02-28', '2025-11-28', '2025-11-21'), '2026-02-28', 'm3')?.date).toBe('2025-11-28')
+    expect(periodBaseline(f('2026-08-31', '2026-02-28', '2026-02-21'), '2026-08-31', 'm6')?.date).toBe('2026-02-28')
+  })
+
+  it('returns undefined when the history is shorter than the period', () => {
+    expect(periodBaseline(f('2026-11-16', '2026-09-01'), '2026-11-16', 'm3')).toBeUndefined()
+    expect(periodBaseline(f('2026-11-16', '2026-06-01'), '2026-11-16', 'm6')).toBeUndefined()
+  })
+})
+
 describe('periodBaseline ytd', () => {
   it('includes 31 December of the previous year', () => {
     expect(periodBaseline(f('2026-11-16', '2025-12-31', '2025-12-24'), '2026-11-16', 'ytd')?.date).toBe('2025-12-31')

@@ -31,6 +31,13 @@ describe('classPeriods', () => {
     expect(row('net').cells.ytd).toEqual({ kind: 'value', delta: '250', percent: '500.00' })
   })
 
+  it('has 3M and 6M cells against the newest week at least 3 and 6 months back', () => {
+    // 3 and 6 months before 2026-11-16 the newest final is 2025-12-26, the YTD baseline.
+    expect(row('net').cells.m3).toEqual(row('net').cells.ytd)
+    expect(row('net').cells.m6).toEqual({ kind: 'value', delta: '250', percent: '500.00' })
+    expect(row('bond').cells.m3).toEqual({ kind: 'value', delta: '70', percent: '700.00' })
+  })
+
   it('computes class deltas and percents of |baseline|', () => {
     expect(row('bond').cells.week).toEqual({ kind: 'value', delta: '40', percent: '100.00' })
     expect(row('liability').cells.week).toEqual({ kind: 'value', delta: '-20', percent: '-200.00' })

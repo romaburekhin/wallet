@@ -1,6 +1,8 @@
-/** Baselines for the month and year-to-date deltas. ISO strings and integer math only: no Date, so no timezone drift. */
+/** Baselines for the month, 3-month, 6-month and year-to-date deltas. ISO strings and integer math only: no Date, so no timezone drift. */
 
-export type Period = 'month' | 'ytd'
+export type Period = 'month' | 'm3' | 'm6' | 'ytd'
+
+const MONTHS_BACK: Record<Exclude<Period, 'ytd'>, number> = { month: 1, m3: 3, m6: 6 }
 
 interface Final {
   date: string // YYYY-MM-DD
@@ -30,7 +32,7 @@ export function oneMonthBefore(date: string): string {
 
 /** The newest final on or before the period's target date, or undefined when the history does not reach back that far. */
 export function periodBaseline<T extends Final>(finals: T[], latestDate: string, period: Period): T | undefined {
-  const target = period === 'month' ? oneMonthBefore(latestDate) : iso(Number(latestDate.slice(0, 4)) - 1, 12, 31)
+  const target = period === 'ytd' ? iso(Number(latestDate.slice(0, 4)) - 1, 12, 31) : monthsBefore(latestDate, MONTHS_BACK[period])
   let best: T | undefined
   for (const s of finals) {
     if (s.date <= target && (!best || s.date > best.date)) best = s

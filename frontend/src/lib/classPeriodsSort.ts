@@ -1,5 +1,5 @@
 import { compareDecimal } from '@/lib/money'
-import type { PeriodCell, PeriodKey, PeriodRow } from '@/lib/classPeriods'
+import { PERIOD_KEYS, type PeriodCell, type PeriodKey, type PeriodRow } from '@/lib/classPeriods'
 
 /** A sortable column of the Changes by asset class table: the label, the value, or a period's amount or percent. */
 export type PeriodSortKey = 'label' | 'value' | PeriodKey | `${PeriodKey}Pct`
@@ -10,7 +10,7 @@ export type PeriodSort = { key: PeriodSortKey; dir: PeriodSortDir } | null
 /** The total row of the table (Net worth, Invest portfolio): never clickable, always last. */
 export const isTotalRow = (r: PeriodRow): boolean => r.isTotal ?? r.key === 'net'
 
-const KEYS: PeriodSortKey[] = ['label', 'value', 'week', 'month', 'ytd', 'weekPct', 'monthPct', 'ytdPct']
+const KEYS: PeriodSortKey[] = ['label', 'value', ...PERIOD_KEYS, ...PERIOD_KEYS.map((k) => `${k}Pct` as const)]
 const storageKey = (id: string) => `wallet.dashboard.classSort.${id}`
 
 /**

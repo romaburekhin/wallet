@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 const COLUMNS: { key: PeriodKey; label: string }[] = [
   { key: 'week', label: 'Week' },
   { key: 'month', label: 'Month' },
+  { key: 'm3', label: '3M' },
+  { key: 'm6', label: '6M' },
   { key: 'ytd', label: 'YTD' },
 ]
 
@@ -127,7 +129,7 @@ export function ClassPeriodsTable({
     })
   return (
     <div className="overflow-x-auto">
-      <table className="num w-full min-w-[640px] border-separate border-spacing-0 text-sm" aria-label={label}>
+      <table className="num w-full min-w-[860px] border-separate border-spacing-0 text-sm" aria-label={label}>
         <thead>
           <tr className="text-sm text-muted-foreground">
             <th scope="col" aria-sort={ariaSort(sort, 'label')} className="border-b border-border py-2.5 pr-3 text-left font-normal">

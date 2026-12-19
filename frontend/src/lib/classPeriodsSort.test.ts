@@ -8,7 +8,7 @@ const row = (key: string, value: string, week: PeriodCell, extra: Partial<Period
   key,
   label: key[0].toUpperCase() + key.slice(1),
   value,
-  cells: { week, month: none, ytd: none },
+  cells: { week, month: none, m3: none, m6: none, ytd: none },
   ...extra,
 })
 

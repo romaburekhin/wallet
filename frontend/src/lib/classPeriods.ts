@@ -2,13 +2,27 @@ import type { components } from '@/api/schema'
 import { classesByLatestValue } from '@/lib/history'
 import { ASSET_CLASS_LABEL, type AssetClass } from '@/lib/labels'
 import { isZero } from '@/lib/money'
-import { periodBaseline } from '@/lib/periods'
+import { periodBaseline, type Period } from '@/lib/periods'
 import { classWeeks, netWorthWeeks, weeklyChanges, type WeekValue } from '@/lib/weeklyChanges'
 
 type Summary = components['schemas']['SnapshotSummary']
 type Point = components['schemas']['AssetClassHistoryPoint']
 
-export type PeriodKey = 'week' | 'month' | 'ytd'
+export type PeriodKey = 'week' | Period
+
+/** The period columns of the table, in order. */
+export const PERIOD_KEYS: readonly PeriodKey[] = ['week', 'month', 'm3', 'm6', 'ytd']
+
+/** The baseline week of every period: Week is the week before the latest, the others come from `periodBaseline`. */
+export function periodBaselines(dates: readonly { date: string }[], latestDate: string, previousDate: string | undefined): Record<PeriodKey, string | undefined> {
+  const of = (p: Period) => periodBaseline([...dates], latestDate, p)?.date
+  return { week: previousDate, month: of('month'), m3: of('m3'), m6: of('m6'), ytd: of('ytd') }
+}
+
+/** One cell per period for a series of weeks. */
+export function periodCells(weeks: readonly WeekValue[], baselines: Record<PeriodKey, string | undefined>, latestDate: string, convert: (v: string, d: string) => string, cls?: AssetClass): Record<PeriodKey, PeriodCell> {
+  return Object.fromEntries(PERIOD_KEYS.map((k) => [k, periodCell(weeks, baselines[k], latestDate, convert, cls)])) as Record<PeriodKey, PeriodCell>
+}
 
 /**
  * One period cell. `none`: no baseline week for the period. `netted`: the baseline and the latest week are not
@@ -52,27 +66,19 @@ export function periodCell(weeks: readonly WeekValue[], baselineDate: string | u
 
 /**
  * The "Changes by asset class" rows: the classes present in the latest final week (largest first), a Liabilities row when
- * there is one, then Net worth. Baselines are the hero's: Week is the previous final week, Month and YTD come from
+ * there is one, then Net worth. Baselines are the hero's: Week is the previous final week, Month, 3M, 6M and YTD come from
  * `periodBaseline`. Class values come from the history at the baseline date, net worth from the snapshot totals.
  * `finals` are the final snapshots, newest first; `latest` is the first of them.
  */
 export function classPeriods(points: readonly Point[], finals: readonly Summary[], convert: (valueBase: string, date: string) => string): ClassPeriods {
   const latest = finals[0]
   if (!latest) return { rows: [], hasNetted: false }
-  const baselines: Record<PeriodKey, string | undefined> = {
-    week: finals[1]?.date,
-    month: periodBaseline([...finals], latest.date, 'month')?.date,
-    ytd: periodBaseline([...finals], latest.date, 'ytd')?.date,
-  }
-  const cellsFor = (weeks: readonly WeekValue[], cls?: AssetClass): Record<PeriodKey, PeriodCell> => ({
-    week: periodCell(weeks, baselines.week, latest.date, convert, cls),
-    month: periodCell(weeks, baselines.month, latest.date, convert, cls),
-    ytd: periodCell(weeks, baselines.ytd, latest.date, convert, cls),
-  })
+  const baselines = periodBaselines(finals, latest.date, finals[1]?.date)
+  const cellsFor = (weeks: readonly WeekValue[], cls?: AssetClass) => periodCells(weeks, baselines, latest.date, convert, cls)
   const pointAt = (date: string | undefined) => (date === undefined ? undefined : points.find((p) => p.date === date))
   const valueAt = (point: Point | undefined, cls: AssetClass) => point?.by_asset_class.find((t) => t.asset_class === cls)?.value_base
   const latestPoint = pointAt(latest.date)
-  const shown = [latestPoint, pointAt(baselines.week), pointAt(baselines.month), pointAt(baselines.ytd)]
+  const shown = [latestPoint, ...PERIOD_KEYS.map((k) => pointAt(baselines[k]))]
   // Every class, liabilities included, that is non-zero in the latest week or at any baseline gets a row, so the row deltas
   // add up to the net worth delta. A class that is zero or absent everywhere has none.
   const used = (cls: AssetClass) => shown.some((p) => {
