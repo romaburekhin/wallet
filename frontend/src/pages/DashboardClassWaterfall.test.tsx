@@ -62,6 +62,12 @@ describe('Changes by asset class chart, All portfolio', () => {
     expect(net.textContent).toContain(money('150000', true))
   })
 
+  it('has no drill-down: no class step is a button', () => {
+    load()
+    render(<MemoryRouter><DashboardPage /></MemoryRouter>)
+    expect(within(chart('Week')).queryAllByRole('button')).toHaveLength(0)
+  })
+
   it('hides the bars from assistive technology and colours the amounts by sign', () => {
     load()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
@@ -179,6 +185,24 @@ describe('Changes by asset class chart, Invest portfolio', () => {
     expect(within(net).getByText('Today')).toBeTruthy()
     const labels = within(list).getAllByRole('listitem').slice(0, -1).map((li) => li.textContent!)
     for (const asset of history.assets) expect(labels.some((t) => t.includes(asset.name))).toBe(false)
+  })
+
+  it('opens a class into its assets on click and closes it on a second click', async () => {
+    renderInvest()
+    const list = await screen.findByRole('list', { name: 'Change by asset class, Week' })
+    const history = await mockApi.historyInvestByAsset()
+    const before = within(list).getAllByRole('listitem').length
+    const buttons = within(list).getAllByRole('button')
+    expect(buttons.length).toBeGreaterThan(0)
+    expect(buttons.every((b) => b.getAttribute('aria-expanded') === 'false')).toBe(true)
+    fireEvent.click(buttons[0])
+    expect(buttons[0].getAttribute('aria-expanded')).toBe('true')
+    const opened = within(list).getAllByRole('listitem')
+    expect(opened.length).toBeGreaterThan(before)
+    expect(opened.some((li) => history.assets.some((a) => li.textContent!.includes(a.name)))).toBe(true)
+    fireEvent.click(buttons[0])
+    expect(buttons[0].getAttribute('aria-expanded')).toBe('false')
+    expect(within(list).getAllByRole('listitem')).toHaveLength(before)
   })
 
   it('switches to the table, where a class row still opens its assets, and remembers the view per card', async () => {

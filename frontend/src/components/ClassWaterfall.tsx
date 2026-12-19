@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { formatDate, formatMoney, formatMonthDay, formatPercent, isNegative, roundsToZero, toPlotNumber } from '@/lib/money'
 import type { PeriodKey } from '@/lib/classPeriods'
 import { PERIOD_LABEL, type Waterfall, type WaterfallStep } from '@/lib/classWaterfall'
@@ -19,8 +19,9 @@ interface Scale {
   span: (a: number, b: number) => number
 }
 
-function scaleOf(steps: readonly WaterfallStep[], net: number): Scale {
-  const points = [0, net, ...steps.flatMap((s) => [s.from, s.to])]
+/** The scale covers the class steps, the net change and the assets of the classes that are open (closed ones stay out, so a rebalance inside a class cannot shrink the collapsed chart). */
+function scaleOf(steps: readonly WaterfallStep[], net: number, open: ReadonlySet<string>): Scale {
+  const points = [0, net, ...steps.flatMap((s) => [s.from, s.to, ...(open.has(s.key) ? (s.children ?? []).flatMap((c) => [c.from, c.to]) : [])])]
   const lo = Math.min(...points)
   const range = Math.max(...points) - lo || 1
   return { at: (v) => ((v - lo) / range) * 100, span: (a, b) => (Math.abs(b - a) / range) * 100 }
@@ -29,14 +30,14 @@ function scaleOf(steps: readonly WaterfallStep[], net: number): Scale {
 const FLAT_FILL = 'color-mix(in oklab, var(--muted-foreground) 45%, var(--card))'
 
 /** The bar column of a row: the faint start line, and a bar from `from` to `to`. */
-function BarCell({ scale, from, to, fill, children }: { scale: Scale; from: number; to: number; fill: string; children?: ReactNode }) {
+function BarCell({ scale, from, to, fill, thin = false, children }: { scale: Scale; from: number; to: number; fill: string; thin?: boolean; children?: ReactNode }) {
   return (
     <div className="relative h-full">
       <div className="absolute inset-0" aria-hidden>
         <div className="absolute inset-y-0 w-px bg-border" style={{ left: `${scale.at(0)}%` }} />
         <div
           data-bar
-          className="absolute top-1/2 h-5 -translate-y-1/2 rounded-[3px]"
+          className={cn('absolute top-1/2 -translate-y-1/2 rounded-[3px]', thin ? 'h-3.5' : 'h-5')}
           // The 3px minimum width must not push a bar at the right edge past the column.
           style={{ left: `min(${scale.at(Math.min(from, to))}%, calc(100% - 3px))`, width: `max(3px, ${scale.span(from, to)}%)`, background: fill }}
         />
@@ -83,9 +84,11 @@ function EndLabels({ start, end }: { start?: { x: number; text: string }; end: {
 function ClassLabel({ step }: { step: WaterfallStep }) {
   const isClass = step.key in ASSET_CLASS_LABEL
   return (
-    <span className="flex items-center gap-2 whitespace-nowrap">
+    <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
       <span className={cn('size-2 shrink-0', isClass && 'rounded-full')} style={isClass ? { background: assetClassColor(step.key as AssetClass) } : undefined} aria-hidden />
-      {step.label}
+      <span className="min-w-0 truncate" title={step.label}>
+        {step.label}
+      </span>
     </span>
   )
 }
@@ -95,23 +98,66 @@ function ClassLabel({ step }: { step: WaterfallStep }) {
  * start, the net change under them, and the start and end values in a footer. Each row is text too (label and amount).
  */
 export function ClassWaterfall({ data, period, ccy, startDate, endDate }: { data: Waterfall | undefined; period: PeriodKey; ccy: string; startDate: string | undefined; endDate: string }) {
+  const uid = useId()
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const toggle = (key: string) =>
+    setOpen((o) => {
+      const next = new Set(o)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
   if (!data) return <EmptyNotice>Not enough history for this period.</EmptyNotice>
   const net = toPlotNumber(data.delta)
   const flat = roundsToZero(data.delta)
   const down = isNegative(data.delta)
   const tone = flat ? 'text-muted-foreground' : down ? 'text-negative' : 'text-positive'
-  const scale = scaleOf(data.steps, net)
+  const scale = scaleOf(data.steps, net, open)
   const signed = (v: string) => formatMoney(v, ccy, { digits: 0, signed: true })
   return (
     <div className="num flex flex-col gap-5 text-sm">
       <ul aria-label={`Change by asset class, ${PERIOD_LABEL[period]}`}>
-        {data.steps.map((s) => (
-          <li key={s.key} className={cn(ROW, 'h-10')}>
-            <ClassLabel step={s} />
-            <BarCell scale={scale} from={s.from} to={s.to} fill={STEP_FILL(isNegative(s.delta))} />
-            <span className={cn('text-right', isNegative(s.delta) ? 'text-negative' : 'text-positive')}>{signed(s.delta)}</span>
-          </li>
-        ))}
+        {data.steps.map((s) => {
+          const kids = s.children ?? []
+          const expanded = kids.length > 0 && open.has(s.key)
+          const listId = `${uid}-${s.key}-assets`
+          return (
+            <li key={s.key}>
+              <div className={cn(ROW, 'h-10')}>
+                {kids.length > 0 ? (
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={expanded ? listId : undefined}
+                    onClick={() => toggle(s.key)}
+                    className="flex min-w-0 cursor-pointer items-center gap-2 rounded-sm text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <span aria-hidden className={cn('inline-block w-3 shrink-0 text-xs text-muted-foreground transition-transform', expanded && 'rotate-90')}>
+                      ▸
+                    </span>
+                    <ClassLabel step={s} />
+                  </button>
+                ) : (
+                  <ClassLabel step={s} />
+                )}
+                <BarCell scale={scale} from={s.from} to={s.to} fill={STEP_FILL(isNegative(s.delta))} />
+                <span className={cn('text-right', isNegative(s.delta) ? 'text-negative' : 'text-positive')}>{signed(s.delta)}</span>
+              </div>
+              {expanded && (
+                <ul id={listId} aria-label={`${s.label} assets`}>
+                  {kids.map((c) => (
+                    <li key={c.key} className={cn(ROW, 'h-8 text-sm')}>
+                      <span className="min-w-0 truncate pl-5" title={c.title ?? c.label}>
+                        {c.label}
+                      </span>
+                      <BarCell thin scale={scale} from={c.from} to={c.to} fill={STEP_FILL(isNegative(c.delta))} />
+                      <span className={cn('text-right text-sm', isNegative(c.delta) ? 'text-negative' : 'text-positive')}>{signed(c.delta)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )
+        })}
         <li className={cn(ROW, 'h-16 border-t border-border pt-2 font-medium')}>
           <span>Net change</span>
           <BarCell scale={scale} from={0} to={net} fill={flat ? FLAT_FILL : FULL_FILL(down)}>

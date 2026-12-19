@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PeriodCell, PeriodRow } from '@/lib/classPeriods'
-import { waterfall } from '@/lib/classWaterfall'
+import { assetSteps, waterfall } from '@/lib/classWaterfall'
 import { loadClassPeriod, loadClassView, saveClassPeriod, saveClassView } from '@/lib/classView'
 import { investPeriodDates, investPeriods } from '@/lib/investPeriods'
+import type { InvestHistory } from '@/lib/investAssets'
 import { FIXTURE } from '@/test/investFixtures'
 
 const v = (delta: string, percent?: string): PeriodCell => ({ kind: 'value', delta, percent })
@@ -163,5 +164,108 @@ describe('class view storage', () => {
     expect(() => saveClassPeriod('invest', 'm3')).not.toThrow()
     spy.mockRestore()
     set.mockRestore()
+  })
+})
+
+describe('asset steps', () => {
+  const asset = (key: string, label: string, week: PeriodCell, title?: string) => row(key, '1', week, { label, ...(title ? { title } : {}) })
+  const share = (children: PeriodRow[], delta = '100') => row('share', '1000', v(delta), { children })
+  const wf = (cls: PeriodRow, net = cls.cells.week) => waterfall([cls, row('net', '1000', net, { isTotal: true })], 'week')!
+  const kids = (cls: PeriodRow, net?: PeriodCell) => wf(cls, net).steps[0].children ?? []
+
+  it('chains the assets from the class start to the class end, gains first then losses', () => {
+    const w = wf(share([asset('a', 'Oil Co', v('-20')), asset('b', 'Large Bank', v('90')), asset('c', 'Search Corp', v('30'))]))
+    const [parent] = w.steps
+    expect(parent.children!.map((c) => c.key)).toEqual(['b', 'c', 'a'])
+    expect(parent.children!.map((c) => [c.from, c.to])).toEqual([[0, 90], [90, 120], [120, 100]])
+    expect(parent.children![0].from).toBe(parent.from)
+    expect(parent.children!.at(-1)!.to).toBe(parent.to)
+  })
+
+  it('starts at the class from when the class is not the first step', () => {
+    const w = waterfall(
+      [share([asset('a', 'Oil Co', v('40')), asset('b', 'Large Bank', v('20'))], '60'), row('bond', '1', v('200')), row('net', '1', v('260'), { isTotal: true })],
+      'week',
+    )!
+    const cls = w.steps.find((s) => s.key === 'share')!
+    expect(cls.from).toBe(200)
+    expect(cls.children!.map((c) => [c.from, c.to])).toEqual([[200, 240], [240, 260]])
+  })
+
+  it('carries the asset label and title', () => {
+    const [c] = kids(share([asset('a', 'Large Bank', v('100'), 'Large Bank Inc (LBNK)')]))
+    expect(c).toMatchObject({ key: 'a', label: 'Large Bank', title: 'Large Bank Inc (LBNK)', delta: '100' })
+  })
+
+  it('collects moves that each round to zero into a Small changes step', () => {
+    // Three 0.4 moves each round to zero, together they are 1.2.
+    const c = kids(share([asset('a', 'Oil Co', v('99')), asset('b', 'Large Bank', v('0.4')), asset('c', 'Search Corp', v('0.4')), asset('d', 'Mid Cap', v('0.4'))], '100.2'))
+    expect(c.map((x) => [x.key, x.label, x.delta])).toEqual([['a', 'Oil Co', '99'], ['share:other', 'Small changes', '1.2']])
+    expect(c.at(-1)!.to).toBe(100.2)
+  })
+
+  it('puts a negative Small changes step with the losses', () => {
+    const c = kids(share([asset('a', 'Oil Co', v('130')), asset('b', 'Search Corp', v('-10')), asset('c', 'Large Bank', v('-0.4')), asset('d', 'Mid Cap', v('-0.4')), asset('e', 'Low Cap', v('-0.4'))], '118.8'))
+    expect(c.map((x) => [x.key, x.delta])).toEqual([['a', '130'], ['b', '-10'], ['share:other', '-1.2']])
+  })
+
+  it('adds no Small changes step when the assets add up', () => {
+    const c = kids(share([asset('a', 'Oil Co', v('60')), asset('b', 'Large Bank', v('40'))]))
+    expect(c.some((x) => x.key === 'share:other')).toBe(false)
+    expect(c).toHaveLength(2)
+  })
+
+  it('drops a remainder that rounds to zero, and the chain still ends on the class end', () => {
+    const w = wf(share([asset('a', 'Oil Co', v('99.9')), asset('b', 'Large Bank', v('0.0000')), asset('c', 'Search Corp', v('0.1'))]))
+    const [parent] = w.steps
+    expect(parent.children!.map((x) => x.key)).toEqual(['a'])
+    expect(parent.children!.at(-1)!.to).toBe(parent.to)
+    expect(parent.children!.at(-1)!.to).toBe(100) // the 0.1 left over is dropped, yet the last step lands on 100, not 99.9
+  })
+
+  it('keeps the Small changes amount exact where floats would not', () => {
+    // As floats 1001.3 - 1000.1 is 1.1999999999999318.
+    const c = kids(share([asset('a', 'Oil Co', v('1000.1')), asset('b', 'Large Bank', v('0.4')), asset('c', 'Search Corp', v('0.4')), asset('d', 'Mid Cap', v('0.4'))], '1001.3'))
+    expect(c.find((x) => x.key === 'share:other')!.delta).toBe('1.2')
+    expect(c.at(-1)!.to).toBe(1001.3)
+    // And no step at all where floats would leave a rounding crumb.
+    expect(kids(share([asset('a', 'Oil Co', v('100.1')), asset('b', 'Large Bank', v('200.2'))], '300.3')).map((x) => x.key)).toEqual(['b', 'a'])
+  })
+
+  it('chains a class that is negative overall with mixed moves', () => {
+    const w = waterfall([row('bond', '1', v('300')), row('share', '1', v('-100'), { children: [asset('a', 'Oil Co', v('-150')), asset('b', 'Large Bank', v('50'))] }), row('net', '1', v('200'), { isTotal: true })], 'week')!
+    const cls = w.steps.find((s) => s.key === 'share')!
+    expect([cls.from, cls.to]).toEqual([300, 200])
+    expect(cls.children!.map((c) => [c.key, c.from, c.to])).toEqual([['b', 300, 350], ['a', 350, 200]])
+  })
+
+  it('shows a bought and a sold asset as their own steps (real invest pipeline)', () => {
+    // Week one holds a sold fund (1000) and a steady one (500); week two a bought fund (600) and the steady one.
+    const history: InvestHistory = {
+      assets: [
+        { key: 'instrument:1', name: 'Sold Fund', ticker: null, asset_class: 'fund' },
+        { key: 'instrument:2', name: 'Bought Fund', ticker: null, asset_class: 'fund' },
+        { key: 'instrument:3', name: 'Steady Fund', ticker: null, asset_class: 'fund' },
+      ],
+      weeks: [
+        { snapshot_id: 1, date: '2026-10-05', assets: [{ key: 'instrument:1', asset_class: 'fund', value_base: '1000.0000' }, { key: 'instrument:3', asset_class: 'fund', value_base: '500.0000' }] },
+        { snapshot_id: 2, date: '2026-10-12', assets: [{ key: 'instrument:2', asset_class: 'fund', value_base: '600.0000' }, { key: 'instrument:3', asset_class: 'fund', value_base: '500.0000' }] },
+      ],
+    }
+    const w = waterfall(investPeriods(history, (x) => x), 'week')!
+    const fund = w.steps.find((s) => s.key === 'fund')!
+    expect(fund.children!.map((c) => [c.label, Number(c.delta)])).toEqual([['Bought Fund', 600], ['Sold Fund', -1000]])
+    expect(fund.children!.some((c) => c.key.endsWith(':other'))).toBe(false)
+    expect([fund.children![0].from, fund.children!.at(-1)!.to]).toEqual([fund.from, fund.to])
+  })
+
+  it('gives no child steps for a class without assets, and none for the not comparable step', () => {
+    const plain = waterfall([row('bond', '1', v('50')), row('net', '1', v('50'), { isTotal: true })], 'week')!
+    expect(plain.steps[0].children).toBeUndefined()
+    const parent = { key: 'share', label: 'Share', delta: '1', from: 0, to: 1 }
+    expect(assetSteps(row('share', '1', v('1'), { children: [] }), 'week', parent)).toEqual([])
+    expect(assetSteps(row('share', '1', v('1')), 'week', parent)).toEqual([])
+    const w = waterfall([row('receivable', '1', netted, { children: [asset('a', 'Oil Co', v('5'))] }), row('net', '1', v('5'), { isTotal: true })], 'week')!
+    expect(w.steps.map((s) => [s.key, s.children])).toEqual([['other', undefined]])
   })
 })
