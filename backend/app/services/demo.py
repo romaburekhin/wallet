@@ -288,15 +288,15 @@ def _priced(
 def _simulate(rng: random.Random) -> dict[str, _Series]:
     """Every position's weekly holdings in its own currency. The order of draws is fixed."""
     return {
-        "debit": _mean_reverting(rng, "165000", "175000", "0.15", "32000", "15000"),
-        "savings": _growing("1650000", "0.0021", "15000", 4, {58: -300000, 80: 150000}),
-        "cny_dep": _growing("42000", "0.0012", "1000", 8, {}),
-        "cash_usd": _stepped(rng, "1400", "180", 10, "300", 50),
-        "euro": _stepped(rng, "1100", "220", 6, "150", 10),
+        "debit": _mean_reverting(rng, "620000", "650000", "0.15", "55000", "60000"),
+        "savings": _growing("800000", "0.0021", "15000", 4, {58: -300000, 80: 150000}),
+        "cny_dep": _growing("22000", "0.0012", "1000", 8, {}),
+        "cash_usd": _stepped(rng, "4200", "300", 10, "1000", 50),
+        "euro": _stepped(rng, "5200", "400", 6, "1500", 10),
         "alipay": _stepped(rng, "3400", "900", 3, "400", 100),
         "gbp": _stepped(rng, "1900", "260", 5, "300", 10, first=46),
         "loan": _scheduled("340000", 6, "-20000", "80000", descending=True),
-        "mortgage": _scheduled("-2380000", 4, "14000", "-1500000", descending=False),
+        "mortgage": _scheduled("-900000", 4, "12000", "-400000", descending=False),
         "card": _card(rng),
         "bank": _priced(rng, "2400", 13, "100", "245", "0.0007", "0.028", "40"),
         "search": _priced(rng, "140", 17, "10", "3900", "0.0003", "0.03", "500"),

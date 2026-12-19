@@ -261,6 +261,17 @@ def test_seed_shape(session: Session) -> None:
     latest = Decimal(finals[0]["totals"]["net_worth_base"])
     assert Decimal(3_000_000) <= latest <= Decimal(9_000_000)
 
+    # The invest portfolio is a part of net worth: it stays clearly below it in every week that
+    # has per-position rows (the older per-class weeks carry no invest flag).
+    position_weeks = [d for d in details if any(i["in_invest_portfolio"] for i in d["items"])]
+    assert position_weeks
+    for detail in position_weeks:
+        net_worth = sum(Decimal(item["value_base"]) for item in detail["items"])
+        invest = sum(
+            Decimal(item["value_base"]) for item in detail["items"] if item["in_invest_portfolio"]
+        )
+        assert invest < net_worth * Decimal("0.9"), detail["date"]
+
 
 def test_endpoints_clean_on_demo(session: Session) -> None:
     assert _seed(session) is True
