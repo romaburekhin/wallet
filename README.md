@@ -36,7 +36,7 @@ Open http://localhost:5173. A banner at the top says you're looking at demo data
 | --- | --- |
 | ![Check-in with demo data](docs/screenshots/checkin.png) | ![Review with demo data](docs/screenshots/review.png) |
 
-**Dashboard.** Net worth with week, month and year-to-date changes, a weekly change heatmap, changes by asset class, and breakdowns by class and by currency. An Invest mode shows the investment portfolio on its own.
+**Dashboard.** Net worth with week, month and year-to-date changes; a waterfall of what moved it over a week, a month, 3 or 6 months or the year, class by class (or a table of all periods); a weekly change heatmap; and breakdowns by class and by currency. An Invest mode shows the investment portfolio on its own, where a class opens into the assets that drove it.
 
 **History.** Every week is stored in full and never changes once final (it can be reopened for edits). Totals are always computed from the stored rows, so they can't drift.
 
