@@ -2,6 +2,7 @@ import { Fragment, useId, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { formatMoney, formatPercent, isNegative, roundsToZero } from '@/lib/money'
 import type { PeriodCell, PeriodKey, PeriodRow } from '@/lib/classPeriods'
+import { barScale, barWidth } from '@/lib/classPeriodsBars'
 import { isTotalRow, loadPeriodSort, nextPeriodSort, savePeriodSort, sortPeriodRows, type PeriodSort, type PeriodSortKey } from '@/lib/classPeriodsSort'
 import { ASSET_CLASS_LABEL, assetClassColor, type AssetClass } from '@/lib/labels'
 import { cn } from '@/lib/utils'
@@ -16,14 +17,12 @@ const COLUMNS: { key: PeriodKey; label: string }[] = [
 
 const NOT_COMPARABLE = 'Not comparable: the spreadsheet stored receivables and liabilities as one netted line'
 
-/** Bar length in px from the percent change: a floor so a tiny move still shows, a cap so a big one stays in its cell. */
-function barWidth(percent: string | undefined): number {
-  const n = percent === undefined ? 0 : Math.abs(Number(percent))
-  return Math.min(40, Math.max(10, Number.isFinite(n) ? n * 1.6 : 10))
-}
-
-/** A period's change as one cell: a small mint or coral bar (the heatmap's full-strength colours, so it reads in every theme), the signed amount, and the percent of the baseline under it. */
-function PeriodCellView({ cell, ccy, className }: { cell: PeriodCell; ccy: string; className: string }) {
+/**
+ * A period's change as one cell: a small mint or coral bar (the heatmap's full-strength colours, so it reads in every theme)
+ * whose length follows the amount against the column's biggest class change, the signed amount, and the percent of the
+ * baseline under it.
+ */
+function PeriodCellView({ cell, ccy, scale, className }: { cell: PeriodCell; ccy: string; scale: number; className: string }) {
   if (cell.kind !== 'value') {
     return (
       <td className={cn('pl-4', className)}>
@@ -40,7 +39,7 @@ function PeriodCellView({ cell, ccy, className }: { cell: PeriodCell; ccy: strin
     <td className={cn('pl-4', className)}>
       <div className="flex items-center gap-2">
         <span className="flex h-2.5 w-10 shrink-0 items-center" aria-hidden>
-          {!flat && <span data-bar={down ? 'down' : 'up'} className={cn('h-2.5 rounded-r-[3px]', down ? 'bg-(--heat-negative)' : 'bg-(--heat-positive)')} style={{ width: barWidth(cell.percent) }} />}
+          {!flat && <span data-bar={down ? 'down' : 'up'} className={cn('h-2.5 rounded-r-[3px]', down ? 'bg-(--heat-negative)' : 'bg-(--heat-positive)')} style={{ width: barWidth(cell.delta, scale) }} />}
         </span>
         <span className={cn('flex flex-col', flat && 'text-muted-foreground')}>
           <span>{formatMoney(cell.delta, ccy, { digits: 0, signed: true })}</span>
@@ -52,12 +51,12 @@ function PeriodCellView({ cell, ccy, className }: { cell: PeriodCell; ccy: strin
 }
 
 /** The three period cells and the current value (right-aligned) of a row, shared by class rows and the asset rows under them. */
-function Figures({ row, ccy, border, compact }: { row: PeriodRow; ccy: string; border: string; compact?: boolean }) {
+function Figures({ row, ccy, scale, border, compact }: { row: PeriodRow; ccy: string; scale: Record<PeriodKey, number>; border: string; compact?: boolean }) {
   const pad = compact ? 'py-1.5' : 'py-2.5'
   return (
     <>
       {COLUMNS.map((c) => (
-        <PeriodCellView key={c.key} cell={row.cells[c.key]} ccy={ccy} className={cn('whitespace-nowrap', pad, border)} />
+        <PeriodCellView key={c.key} cell={row.cells[c.key]} ccy={ccy} scale={scale[c.key]} className={cn('whitespace-nowrap', pad, border)} />
       ))}
       <td className={cn('pl-3 text-right whitespace-nowrap', pad, border, isNegative(row.value) && 'text-negative')}>{formatMoney(row.value, ccy, { digits: 0 })}</td>
     </>
@@ -120,6 +119,7 @@ export function ClassPeriodsTable({
     savePeriodSort(sortId, next)
   }
   const shown = sortPeriodRows(rows, sort)
+  const scale = barScale(rows)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const toggle = (key: string) =>
     setOpen((cur) => {
@@ -188,7 +188,7 @@ export function ClassPeriodsTable({
                     r.label
                   )}
                 </th>
-                <Figures row={r} ccy={ccy} border={border} />
+                <Figures row={r} ccy={ccy} scale={scale} border={border} />
               </tr>
               {expanded
                 ? (r.children ?? []).map((child) => (
@@ -196,7 +196,7 @@ export function ClassPeriodsTable({
                       <th scope="row" title={child.title} aria-label={child.groupLabel ? `${child.label}, ${child.groupLabel}` : undefined} className="border-t border-border/60 py-1.5 pr-3 pl-5 text-left text-sm font-normal whitespace-nowrap">
                         {child.label}
                       </th>
-                      <Figures row={child} ccy={ccy} border="border-t border-border/60" compact />
+                      <Figures row={child} ccy={ccy} scale={scale} border="border-t border-border/60" compact />
                     </tr>
                   ))
                 : null}
