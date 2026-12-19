@@ -267,8 +267,8 @@ function DashboardBody({ list, latest, scope, onScope, isolated, setIsolated, ex
             chart={<NetWorthChart ccy={display.ccy} approx={display.approx} data={heroData} />}
           />
         </Card>
-        <WeeklyHeatmap list={finals} display={display} />
         <ClassChanges finals={finals} isolated={isolated} onToggle={toggle} display={display} />
+        <WeeklyHeatmap list={finals} display={display} />
         <ClassDynamics isolated={isolated} onToggle={toggle} onShowAll={() => setIsolated(null)} display={display} />
         <Breakdowns snapshot={latest} isolated={isolated} onToggle={toggle} display={display} />
         </>

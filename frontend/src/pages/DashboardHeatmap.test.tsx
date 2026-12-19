@@ -71,11 +71,11 @@ describe('Weekly change heatmap card', () => {
     expect(cells('Net worth')).toHaveLength(3)
   })
 
-  it('orders the dashboard cards: heatmap, class changes, dynamics, then the breakdowns; no Weekly change line card', () => {
+  it('orders the dashboard cards: class changes, heatmap, dynamics, then the breakdowns; no Weekly change line card', () => {
     load()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
     const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(titles).toEqual(['Net worth', 'Weekly change heatmap', 'Changes by asset class', 'Dynamics by asset class', 'By asset class', 'By currency'])
+    expect(titles).toEqual(['Net worth', 'Changes by asset class', 'Weekly change heatmap', 'Dynamics by asset class', 'By asset class', 'By currency'])
   })
 
   it('colours up and down differently, leaves flat cells neutral, and labels cells with series, week and value', () => {

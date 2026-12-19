@@ -159,11 +159,11 @@ describe('Changes by asset class card', () => {
     expect(table().getByRole('button', { name: 'Bonds' }).getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('sits after the heatmap and before Dynamics', () => {
+  it('sits right after the hero, before the heatmap and Dynamics', () => {
     load()
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
     const titles = screen.getAllByText(/^(Weekly change heatmap|Changes by asset class|Dynamics by asset class)$/).map((e) => e.textContent)
-    expect(titles).toEqual(['Weekly change heatmap', 'Changes by asset class', 'Dynamics by asset class'])
+    expect(titles).toEqual(['Changes by asset class', 'Weekly change heatmap', 'Dynamics by asset class'])
   })
 })
 

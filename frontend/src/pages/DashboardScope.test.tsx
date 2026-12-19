@@ -101,7 +101,7 @@ describe('All mode', () => {
     renderDashboard()
     await screen.findByTestId('net-chart')
     await screen.findByRole('grid', { name: 'Weekly change by series and week' })
-    expect(titles()).toEqual(['Net worth', 'Weekly change heatmap', 'Changes by asset class', 'Dynamics by asset class', 'By asset class', 'By currency'])
+    expect(titles()).toEqual(['Net worth', 'Changes by asset class', 'Weekly change heatmap', 'Dynamics by asset class', 'By asset class', 'By currency'])
     const heatLabels = within(screen.getByRole('grid', { name: 'Weekly change by series and week' })).getAllByRole('rowheader').map((h) => h.textContent)
     expect(heatLabels[0]).toBe('Net worth')
     await waitFor(() => expect(hero.net?.data.some((p) => p.invest != null)).toBe(true))
