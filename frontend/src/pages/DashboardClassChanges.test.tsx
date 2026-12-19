@@ -19,7 +19,11 @@ vi.mock('@/api/hooks', async (importOriginal) => ({
   useInvestHistory: () => ({ isPending: true, isError: false, data: undefined }),
 }))
 
-beforeEach(() => window.localStorage.clear())
+// These tests are about the table: the cards open on the chart by default.
+beforeEach(() => {
+  window.localStorage.clear()
+  window.localStorage.setItem('wallet.dashboard.classView.net-worth', 'table')
+})
 afterEach(cleanup)
 
 // Shaped like the real data: early spreadsheet weeks hold receivables as one netted line (no liability row), the last

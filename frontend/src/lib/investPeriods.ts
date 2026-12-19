@@ -1,9 +1,24 @@
 // "Changes by asset class" in the dashboard's Invest mode: class rows that expand into their assets.
-import { periodBaselines, periodCells, type PeriodRow } from '@/lib/classPeriods'
+import { periodBaselines, periodCells, type PeriodKey, type PeriodRow } from '@/lib/classPeriods'
 import { assetLabel, assetTitle, assetWeeks, classGroups, totalWeeks, weekTotal, weeksOldestFirst, type InvestHistory, type InvestWeek } from '@/lib/investAssets'
 import { ASSET_CLASS_LABEL, type AssetClass } from '@/lib/labels'
 import { isZero } from '@/lib/money'
 import type { WeekValue } from '@/lib/weeklyChanges'
+
+function weekBaselines(weeks: readonly InvestWeek[]): Record<PeriodKey, string | undefined> {
+  const latest = weeks[weeks.length - 1]
+  return periodBaselines(weeks.map((w) => ({ date: w.date })), latest.date, weeks[weeks.length - 2]?.date)
+}
+
+/**
+ * The dates the Invest table compares: the newest position-level week and each period's baseline week, so the chart's
+ * date labels match the numbers. `undefined` when there are no weeks.
+ */
+export function investPeriodDates(history: InvestHistory): { latestDate: string; baselines: Record<PeriodKey, string | undefined> } | undefined {
+  const weeks = weeksOldestFirst(history)
+  const latest = weeks[weeks.length - 1]
+  return latest ? { latestDate: latest.date, baselines: weekBaselines(weeks) } : undefined
+}
 
 /**
  * The rows of the Invest "Changes by asset class" table: one per class (largest first), each with its assets as children,
@@ -16,8 +31,7 @@ export function investPeriods(history: InvestHistory, convert: (valueBase: strin
   const weeks = weeksOldestFirst(history)
   const latest = weeks[weeks.length - 1]
   if (!latest) return []
-  const dates = weeks.map((w) => ({ date: w.date }))
-  const baselines = periodBaselines(dates, latest.date, weeks[weeks.length - 2]?.date)
+  const baselines = weekBaselines(weeks)
   const shown: InvestWeek[] = [latest, ...Object.values(baselines).map((d) => weeks.find((w) => w.date === d))].filter((w): w is InvestWeek => w !== undefined)
   const cellsFor = (series: readonly WeekValue[], cls?: AssetClass) => periodCells(series, baselines, latest.date, convert, cls)
   const valueAt = (series: readonly WeekValue[], date: string) => series.find((w) => w.date === date)?.value

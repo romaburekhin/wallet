@@ -12,7 +12,11 @@ import { EmptyNotice, PageHeader, QueryState } from '@/components/page'
 import { ChangeHeatmap } from '@/components/ChangeHeatmap'
 import { buildHeatmap } from '@/lib/changeHeatmap'
 import { ClassPeriodsTable } from '@/components/ClassPeriodsTable'
-import { classPeriods } from '@/lib/classPeriods'
+import { ClassWaterfall } from '@/components/ClassWaterfall'
+import { ClassChangesHeader } from '@/components/dashboard/ClassChangesHeader'
+import { classPeriods, periodBaselines } from '@/lib/classPeriods'
+import { waterfall } from '@/lib/classWaterfall'
+import { useClassView } from '@/lib/classView'
 import { classBreakdown, currencyBreakdown } from '@/lib/breakdowns'
 import { SYMBOL, RUB_DISPLAY, type Display, type Mode } from '@/lib/dashboardDisplay'
 import { useDashboardScope } from '@/lib/dashboardScope'
@@ -122,11 +126,20 @@ function WeeklyHeatmap({ list, display }: { list: Summary[]; display: Display })
 function ClassChanges({ finals, isolated, onToggle, display }: { finals: Summary[]; isolated: AssetClass | null; onToggle: (key: string) => void; display: Display }) {
   const history = useAssetClassHistory()
   const periods = useMemo(() => classPeriods(history.data ?? [], finals, display.convert), [history.data, finals, display.convert])
+  const { view, period, setView, setPeriod } = useClassView('net-worth')
+  const latest = finals[0]
+  const startDate = latest ? periodBaselines(finals, latest.date, finals[1]?.date)[period] : undefined
   return (
     <Card className="flex flex-col gap-4">
-      <CardTitle>Changes by asset class</CardTitle>
+      <ClassChangesHeader view={view} period={period} onView={setView} onPeriod={setPeriod} />
       <QueryState query={history} what="the history by asset class">
-        {() => <ClassPeriodsTable rows={periods.rows} ccy={display.ccy} selected={isolated} onSelect={onToggle} sortId="net-worth" />}
+        {() =>
+          view === 'chart' ? (
+            <ClassWaterfall data={waterfall(periods.rows, period)} period={period} ccy={display.ccy} startDate={startDate} endDate={latest?.date ?? ''} />
+          ) : (
+            <ClassPeriodsTable rows={periods.rows} ccy={display.ccy} selected={isolated} onSelect={onToggle} sortId="net-worth" />
+          )
+        }
       </QueryState>
     </Card>
   )

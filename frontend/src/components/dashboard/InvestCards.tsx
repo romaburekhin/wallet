@@ -18,7 +18,11 @@ import { buildInvestHeatmap } from '@/lib/investHeatmap'
 import { investShares } from '@/lib/investShare'
 import { useInvestHeroChart } from '@/lib/investHeroChart'
 import { MIN_SHARE_POINTS, investShareSeries, sharePlotData } from '@/lib/investShareSeries'
-import { investPeriods } from '@/lib/investPeriods'
+import { ClassWaterfall } from '@/components/ClassWaterfall'
+import { ClassChangesHeader } from '@/components/dashboard/ClassChangesHeader'
+import { waterfall } from '@/lib/classWaterfall'
+import { useClassView } from '@/lib/classView'
+import { investPeriodDates, investPeriods } from '@/lib/investPeriods'
 import { TOP_ASSETS, assetBreakdown, investClassBreakdown } from '@/lib/investBreakdowns'
 import type { AssetClass } from '@/lib/labels'
 import { formatDate } from '@/lib/money'
@@ -117,11 +121,20 @@ export function InvestHeatmap({ display, latestDate }: { display: Display; lates
 export function InvestClassChanges({ display }: { display: Display }) {
   const { query: history, history: rated } = useRatedInvest(display)
   const rows = useMemo(() => investPeriods(rated, display.convert), [rated, display.convert])
+  const { view, period, setView, setPeriod } = useClassView('invest')
+  const dates = useMemo(() => investPeriodDates(rated), [rated])
   return (
     <Card className="flex flex-col gap-4">
-      <CardTitle>Changes by asset class</CardTitle>
+      <ClassChangesHeader view={view} period={period} onView={setView} onPeriod={setPeriod} />
       <QueryState query={history} what="the invest portfolio by asset">
-        {() => (rows.length ? <ClassPeriodsTable rows={rows} ccy={display.ccy} expandable sortId="invest" /> : <EmptyNotice>{NO_WEEKS_TEXT}</EmptyNotice>)}
+        {() => {
+          if (!rows.length || !dates) return <EmptyNotice>{NO_WEEKS_TEXT}</EmptyNotice>
+          return view === 'chart' ? (
+            <ClassWaterfall data={waterfall(rows, period)} period={period} ccy={display.ccy} startDate={dates.baselines[period]} endDate={dates.latestDate} />
+          ) : (
+            <ClassPeriodsTable rows={rows} ccy={display.ccy} expandable sortId="invest" />
+          )
+        }}
       </QueryState>
     </Card>
   )

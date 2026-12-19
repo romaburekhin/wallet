@@ -2,6 +2,9 @@ import { DASHBOARD_SCOPES, SCOPE_LABEL, type DashboardScope } from '@/lib/dashbo
 import type { Mode } from '@/lib/dashboardDisplay'
 import { HERO_CHARTS, HERO_CHART_ARIA, HERO_CHART_LABEL, type HeroChart } from '@/lib/investHeroChart'
 import { DISPLAY_CURRENCIES, type DisplayCcy } from '@/lib/displayCurrency'
+import { PERIOD_KEYS, type PeriodKey } from '@/lib/classPeriods'
+import { PERIOD_LABEL as CLASS_PERIOD_LABEL } from '@/lib/classWaterfall'
+import { CLASS_VIEWS, type ClassView } from '@/lib/classView'
 import { PERIOD_MONTHS, type WeeklyPeriod } from '@/lib/weeklyChanges'
 
 const GROUP = 'flex rounded-[20px] bg-muted p-[3px] text-xs'
@@ -68,6 +71,34 @@ export function HeroChartSwitch({ value, onChange }: { value: HeroChart; onChang
       {HERO_CHARTS.map((c) => (
         <button key={c} type="button" aria-pressed={value === c} aria-label={HERO_CHART_ARIA[c]} onClick={() => onChange(c)} className={`${BUTTON} ${on(value === c)}`}>
           {HERO_CHART_LABEL[c]}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const VIEW_LABEL: Record<ClassView, string> = { table: 'Table', chart: 'Chart' }
+
+/** Table or Chart on the Changes by asset class cards. */
+export function ClassViewSwitch({ value, onChange }: { value: ClassView; onChange: (v: ClassView) => void }) {
+  return (
+    <div role="group" aria-label="Changes view" className={GROUP}>
+      {CLASS_VIEWS.map((v) => (
+        <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`${BUTTON} ${on(value === v)}`}>
+          {VIEW_LABEL[v]}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The period of the Changes by asset class chart. */
+export function ClassPeriodSwitch({ value, onChange }: { value: PeriodKey; onChange: (p: PeriodKey) => void }) {
+  return (
+    <div role="group" aria-label="Chart period" className={GROUP}>
+      {PERIOD_KEYS.map((p) => (
+        <button key={p} type="button" aria-pressed={value === p} onClick={() => onChange(p)} className={`num min-w-8 ${BUTTON} ${on(value === p)}`}>
+          {CLASS_PERIOD_LABEL[p]}
         </button>
       ))}
     </div>

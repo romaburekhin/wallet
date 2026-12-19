@@ -29,6 +29,9 @@ beforeEach(() => {
   setMockDelay(0)
   resetMockState()
   window.localStorage.clear()
+  // These tests are about the table: the cards open on the chart by default.
+  window.localStorage.setItem('wallet.dashboard.classView.invest', 'table')
+  window.localStorage.setItem('wallet.dashboard.classView.net-worth', 'table')
   hero.net = null
   hero.invest = null
 })
