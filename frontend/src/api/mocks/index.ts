@@ -6,6 +6,7 @@ import { ApiError } from '../errors'
 import { compareDecimal, decimalAbs, decimalSub, decimalSum, formatMoney, isNegative, isZero, percentOf } from '../../lib/money'
 import { ASSET_CLASS_ORDER, PRICED_CLASSES, PRICE_SOURCE_LABEL } from '../../lib/labels'
 import { addDays } from '../../lib/dates'
+import { MOCK_MOEX_DATES, readInstrument } from './bondDates'
 import { getBuilt, MOCK_CURRENCIES, MOCK_INSTRUMENTS, MOCK_POSITIONS } from './data'
 import { clearInterestState, makeInterestApi, resetInterestState } from './interest'
 import { clearPlanState, makePlanApi, resetPlanState } from './plan'
@@ -95,6 +96,7 @@ const MOCK_QUOTES: Record<number, { price: string; atFace?: boolean }> = {
   5: { price: '8' },
   6: { price: '105000' },
   7: { price: '3500' },
+  8: { price: '990' },
 }
 
 /** The last weekday on or before `date`: markets have no quote for a weekend. */
@@ -395,7 +397,7 @@ export const mockApi = {
   },
   async instruments(assetClass?: S['AssetClass']): Promise<S['InstrumentRead'][]> {
     await delay()
-    return state.instruments.filter((i) => !assetClass || i.asset_class === assetClass)
+    return state.instruments.filter((i) => !assetClass || i.asset_class === assetClass).map((i) => readInstrument(i))
   },
   async createInstrument(body: S['InstrumentCreate']): Promise<S['InstrumentRead']> {
     await delay()
@@ -413,9 +415,10 @@ export const mockApi = {
       face_value: body.face_value == null ? null : toFixed(body.face_value, 4),
       price_source: body.price_source,
       external_id: body.external_id ?? null,
+      dates_manual: false,
     }
     state.instruments.push(created)
-    return created
+    return readInstrument(created)
   },
   async positions(params: { asset_class?: S['AssetClass']; include_archived?: boolean } = {}): Promise<S['PositionRead'][]> {
     await delay()
@@ -581,6 +584,9 @@ export const mockApi = {
       const externalId = body.external_id !== undefined ? body.external_id : ins.external_id
       if (!externalId?.trim()) throw invalid('An external id is required when the price source is not manual')
     }
+    const dates = (['maturity_date', 'put_date', 'call_date'] as const).filter((k) => body[k] !== undefined)
+    if (ins.asset_class !== 'bond' && dates.some((k) => body[k] !== null)) throw invalid('Only a bond has maturity, put and call dates')
+    if (body.dates_manual === null) throw invalid('dates_manual must be true or false')
     // All or nothing: a currency change needs a rate for every open draft that holds the instrument.
     const holders = state.positions.filter((p) => p.instrument_id === id)
     if (body.ccy != null && body.ccy !== ins.ccy) changeCurrency(holders, body.ccy)
@@ -591,7 +597,10 @@ export const mockApi = {
     if (body.face_value !== undefined) ins.face_value = body.face_value == null ? null : toFixed(body.face_value, 4)
     if (body.price_source != null) ins.price_source = body.price_source
     if (body.external_id !== undefined) ins.external_id = body.external_id
-    return { ...ins }
+    for (const k of dates) ins[k] = body[k]
+    if (body.dates_manual !== undefined) ins.dates_manual = body.dates_manual
+    else if (dates.length > 0) ins.dates_manual = true
+    return readInstrument(ins)
   },
 
   /** One rate per snapshot date, oldest first (drafts included). Stored rates are used; other dates get a steady made-up rate. */
@@ -781,6 +790,10 @@ export const mockApi = {
         message: null,
         ...extra,
       })
+      // Dates come along for every MOEX bond covered, hand-typed prices included.
+      if (instrument?.asset_class === 'bond' && instrument.price_source === 'moex' && !instrument.dates_manual) {
+        Object.assign(instrument, MOCK_MOEX_DATES[instrument.id])
+      }
       if (!instrument || instrument.price_source === 'manual') {
         rows.push(row('no_source', { message: 'The price source is manual' }))
         continue

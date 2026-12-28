@@ -158,3 +158,13 @@ describe('mock issue messages', () => {
     expect(large.message).not.toMatch(/\.\d\d/)
   })
 })
+
+describe('bond dates', () => {
+  it('computes the next date like the server and keeps the PATCH rules', async () => {
+    resetMockState()
+    const patched = await mockApi.updateInstrument(3, { put_date: null })
+    expect(patched).toMatchObject({ dates_manual: true, next_date: '2034-03-07', next_date_kind: 'maturity' })
+    expect((await mockApi.updateInstrument(3, { dates_manual: false })).dates_manual).toBe(false)
+    await expect(mockApi.updateInstrument(1, { maturity_date: '2030-01-01' })).rejects.toThrow()
+  })
+})

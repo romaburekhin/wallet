@@ -14,6 +14,7 @@ import { BankSelect } from './BankSelect'
 type Position = components['schemas']['PositionRead']
 type AssetClass = components['schemas']['AssetClass']
 type PriceSource = components['schemas']['PriceSource']
+type Instrument = components['schemas']['InstrumentRead']
 
 const NEW_INSTRUMENT = 'new'
 /** How long the new-instrument form waits after the last keystroke before asking for a price source. */
@@ -32,6 +33,82 @@ interface InstrumentEdits {
   priceSource?: PriceSource
   externalId?: string
   faceValue?: string
+  dates?: Partial<Record<DateKey, string>>
+  /** "Use MOEX dates" was picked: the next save hands the dates back to the price refresh. */
+  useMoexDates?: boolean
+}
+
+type DateKey = 'maturity_date' | 'put_date' | 'call_date'
+
+const DATE_FIELDS: { key: DateKey; label: string }[] = [
+  { key: 'maturity_date', label: 'Maturity (optional)' },
+  { key: 'put_date', label: 'Put option (optional)' },
+  { key: 'call_date', label: 'Call option (optional)' },
+]
+
+/** The bond's dates: typing one makes them manual; a MOEX-priced bond can hand them back. */
+function BondDateFields({
+  bond,
+  source,
+  edits,
+  onChange,
+}: {
+  bond: Instrument
+  source: PriceSource
+  edits: InstrumentEdits | null
+  onChange: (change: Pick<InstrumentEdits, 'dates' | 'useMoexDates'>) => void
+}) {
+  const changed = changedDates(bond, edits)
+  const hint = edits?.useMoexDates
+    ? 'After you save, MOEX dates return on the next price refresh.'
+    : Object.keys(changed).length > 0
+      ? 'Dates you edit become manual: a price refresh no longer replaces them.'
+      : bond.dates_manual
+        ? 'Entered by hand. A price refresh leaves them alone.'
+        : source === 'moex'
+          ? 'From MOEX, updated on every price refresh.'
+          : 'Put: you can sell the bond back. Call: the issuer can redeem it early.'
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-2 sm:col-span-2">
+      <legend className="sr-only">Bond dates</legend>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {DATE_FIELDS.map(({ key, label }) => (
+          <Field key={key} label={label}>
+            {(a) => (
+              <TextInput
+                {...a}
+                type="date"
+                className="num"
+                max="9999-12-31"
+                value={edits?.dates?.[key] ?? bond[key] ?? ''}
+                onChange={(e) => onChange({ dates: { ...edits?.dates, [key]: e.target.value }, useMoexDates: false })}
+              />
+            )}
+          </Field>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {bond.dates_manual && source === 'moex' && (
+          <Button type="button" variant="outline" size="sm" onClick={() => onChange(edits?.useMoexDates ? { useMoexDates: false } : { dates: undefined, useMoexDates: true })}>
+            {edits?.useMoexDates ? 'Keep manual dates' : 'Use MOEX dates'}
+          </Button>
+        )}
+        <p role="status" className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      </div>
+    </fieldset>
+  )
+}
+
+/** The dates that differ from the stored ones, as the PATCH sends them (an emptied field is null). */
+function changedDates(bond: Instrument, edits: InstrumentEdits | null): Partial<Record<DateKey, string | null>> {
+  const changed: Partial<Record<DateKey, string | null>> = {}
+  for (const { key } of DATE_FIELDS) {
+    const typed = edits?.dates?.[key]
+    if (typed !== undefined && orNull(typed) !== (bond[key] ?? null)) changed[key] = orNull(typed)
+  }
+  return changed
 }
 
 interface FormState {
@@ -182,6 +259,7 @@ function FormBody({
   const [suggestFailure, setSuggestFailure] = useState<string | null>(null)
   // Only the latest request may apply its answer: an older one that returns late is dropped.
   const suggestSeq = useRef(0)
+  const formRef = useRef<HTMLFormElement>(null)
 
   const priced = PRICED_CLASSES.includes(form.assetClass)
   const hasCounterparty = form.assetClass === 'receivable' || form.assetClass === 'liability'
@@ -297,6 +375,11 @@ function FormBody({
         return
       }
     }
+    // A half-typed date reads as empty, which would clear the stored one.
+    if ([...(formRef.current?.querySelectorAll<HTMLInputElement>('input[type="date"]') ?? [])].some((i) => i.validity.badInput)) {
+      setLocalError('Finish the date or clear the field.')
+      return
+    }
     if (editing && existingInstrument && instrumentSourceTouched && instrumentSource !== 'manual' && instrumentExternalId.trim() === '') return
     if (needsCurrencyConfirm && !confirmed) {
       setConfirmingCurrency(true)
@@ -356,6 +439,10 @@ function FormBody({
             }
             if (edits?.priceSource !== undefined && edits.priceSource !== existingInstrument.price_source) patch.price_source = edits.priceSource
             if (edits?.externalId !== undefined && orNull(edits.externalId) !== (existingInstrument.external_id ?? null)) patch.external_id = orNull(edits.externalId)
+            if (form.assetClass === 'bond') {
+              if (edits?.useMoexDates) patch.dates_manual = false
+              else Object.assign(patch, changedDates(existingInstrument, edits))
+            }
             if (Object.keys(patch).length) await updateInstrument.mutateAsync({ id: existingInstrument.id, body: patch })
           }
           await updatePosition.mutateAsync({
@@ -405,7 +492,7 @@ function FormBody({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
+    <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
       <Field label="Name" error={nameError}>
         {(a) => <TextInput {...a} value={form.name} onChange={(e) => set('name', e.target.value)} data-autofocus />}
       </Field>
@@ -497,6 +584,14 @@ function FormBody({
                   onValue={(t) => setInstrumentEdits({ ...(edits ?? { id: existingInstrument.id }), faceValue: t })}
                   allowEmpty
                   forceError={submitted}
+                />
+              )}
+              {form.assetClass === 'bond' && (
+                <BondDateFields
+                  bond={existingInstrument}
+                  source={instrumentSource}
+                  edits={edits}
+                  onChange={(change) => setInstrumentEdits({ ...(edits ?? { id: existingInstrument.id }), ...change })}
                 />
               )}
               <PriceSourceFields

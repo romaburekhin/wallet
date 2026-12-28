@@ -419,6 +419,8 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
           }
           const result = await refreshPricesCall(snapshotId, positionIds)
           await applyDetail(result.snapshot)
+          // A refresh also brings bond dates from MOEX.
+          void qc.invalidateQueries({ queryKey: ['instruments'] })
           finishOk()
           return result
         } catch (e) {
@@ -428,7 +430,7 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
           inFlight.current -= 1
         }
       }),
-    [applyDetail, enqueue, flushTyped, snapshotId],
+    [applyDetail, enqueue, flushTyped, qc, snapshotId],
   )
 
   /**

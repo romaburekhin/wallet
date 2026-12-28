@@ -14,14 +14,18 @@ export const MOCK_CURRENCIES: S['CurrencyRead'][] = [
   { code: 'CAD', name: 'Canadian dollar', is_base: false },
 ]
 
+/** Stored fields only: `next_date` and `next_date_kind` are computed on read, as on the server. */
 export const MOCK_INSTRUMENTS: S['InstrumentRead'][] = [
-  { id: 1, asset_class: 'share', ticker: 'LBNK', isin: 'RU0009029540', name: 'Large Bank', ccy: 'RUB', price_source: 'moex', face_value: null, external_id: 'LBNK' },
-  { id: 2, asset_class: 'share', ticker: 'SRCH', isin: 'NL0009805522', name: 'Search Corp', ccy: 'RUB', price_source: 'moex', face_value: null, external_id: 'SRCH' },
-  { id: 3, asset_class: 'bond', ticker: 'GOVB2038', isin: 'RU000A1038V6', name: 'Government bond 2038', ccy: 'RUB', price_source: 'moex', face_value: '1000.0000', external_id: 'GOVB38' },
-  { id: 4, asset_class: 'bond', ticker: 'EUROBOND-27', isin: null, name: 'Corporate eurobond 2027', ccy: 'USD', price_source: 'manual', face_value: '100.0000', external_id: null },
-  { id: 5, asset_class: 'fund', ticker: 'Index fund', isin: 'RU000A101X76', name: 'Index fund', ccy: 'RUB', price_source: 'moex', face_value: null, external_id: 'INDXF' },
-  { id: 6, asset_class: 'crypto', ticker: 'BTC', isin: null, name: 'Bitcoin', ccy: 'USD', price_source: 'coingecko', face_value: null, external_id: 'bitcoin' },
-  { id: 7, asset_class: 'crypto', ticker: 'ETH', isin: null, name: 'Ethereum', ccy: 'USD', price_source: 'coingecko', face_value: null, external_id: 'ethereum' },
+  { id: 1, asset_class: 'share', ticker: 'LBNK', isin: 'RU0009029540', name: 'Large Bank', ccy: 'RUB', price_source: 'moex', face_value: null, external_id: 'LBNK', dates_manual: false },
+  { id: 2, asset_class: 'share', ticker: 'SRCH', isin: 'NL0009805522', name: 'Search Corp', ccy: 'RUB', price_source: 'moex', face_value: null, external_id: 'SRCH', dates_manual: false },
+  { id: 3, asset_class: 'bond', ticker: 'GOVB2038', isin: 'RU000A1038V6', name: 'Government bond 2038', ccy: 'RUB', price_source: 'moex', face_value: '1000.0000', external_id: 'GOVB38', maturity_date: '2034-03-07', put_date: '2027-03-17', dates_manual: false },
+  { id: 4, asset_class: 'bond', ticker: 'EUROBOND-27', isin: null, name: 'Corporate eurobond 2027', ccy: 'USD', price_source: 'manual', face_value: '100.0000', external_id: null, maturity_date: '2027-10-04', dates_manual: true },
+  { id: 5, asset_class: 'fund', ticker: 'Index fund', isin: 'RU000A101X76', name: 'Index fund', ccy: 'RUB', price_source: 'moex', face_value: null, external_id: 'INDXF', dates_manual: false },
+  { id: 6, asset_class: 'crypto', ticker: 'BTC', isin: null, name: 'Bitcoin', ccy: 'USD', price_source: 'coingecko', face_value: null, external_id: 'bitcoin', dates_manual: false },
+  { id: 7, asset_class: 'crypto', ticker: 'ETH', isin: null, name: 'Ethereum', ccy: 'USD', price_source: 'coingecko', face_value: null, external_id: 'ethereum', dates_manual: false },
+  { id: 8, asset_class: 'bond', ticker: 'CALLB31', isin: null, name: 'Callable bond 2031', ccy: 'RUB', price_source: 'moex', face_value: '1000.0000', external_id: 'CALLB31', maturity_date: '2031-06-15', call_date: '2028-06-15', dates_manual: false },
+  { id: 9, asset_class: 'bond', ticker: 'OLDB25', isin: null, name: 'Redeemed bond 2025', ccy: 'RUB', price_source: 'manual', face_value: '1000.0000', external_id: null, maturity_date: '2025-11-20', dates_manual: true },
+  { id: 10, asset_class: 'bond', ticker: 'PERPB', isin: null, name: 'Perpetual bond', ccy: 'RUB', price_source: 'manual', face_value: '1000.0000', external_id: null, dates_manual: false },
 ]
 
 const CREATED = '2024-09-22T09:00:00Z'
@@ -66,6 +70,10 @@ export const MOCK_POSITIONS: S['PositionRead'][] = [
   pos(14, 'Eurobond 2027', 'bond', 'USD', { institution: 'Brokerage', instrument_id: 4, in_invest_portfolio: true }),
   pos(15, 'Index fund', 'fund', 'RUB', { institution: 'Brokerage', instrument_id: 5, in_invest_portfolio: true }),
   pos(16, 'Bitcoin', 'crypto', 'USD', { institution: 'Wallet app', instrument_id: 6 }),
+  // No generated history: these appear (at zero) in a new week's draft.
+  pos(18, 'Callable bond 2031', 'bond', 'RUB', { institution: 'Brokerage', instrument_id: 8, in_invest_portfolio: true }),
+  pos(19, 'Redeemed bond 2025', 'bond', 'RUB', { institution: 'Brokerage', instrument_id: 9, in_invest_portfolio: true }),
+  pos(20, 'Perpetual bond', 'bond', 'RUB', { institution: 'Brokerage', instrument_id: 10, in_invest_portfolio: true }),
   pos(17, 'Old e-wallet', 'bank_cash', 'RUB', { institution: 'Old e-wallet', is_active: false, comment: 'closed' }),
 ]
 
@@ -158,7 +166,7 @@ function build(): BuiltSnapshot[] {
     const snapId = i + 1
     for (const position of MOCK_POSITIONS) {
       const t = TRAJ[position.id]
-      if ((t.from ?? 0) > i || i > (t.to ?? N)) continue
+      if (!t || (t.from ?? 0) > i || i > (t.to ?? N)) continue
       const f = Math.min(1, Math.max(0, frac))
       let qty: number | null = null
       let price: number | null = null

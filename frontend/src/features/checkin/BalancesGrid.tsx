@@ -11,6 +11,7 @@ import { compareDecimal, decimalAbs, formatMoney, formatNumber, formatPercent, i
 import { priceSourceUrl } from '@/lib/priceSource'
 import { groupedDecimal } from '@/lib/groupedInput'
 import { LARGE_CHANGE_ROW, cn } from '@/lib/utils'
+import { BondDateCell } from './BondDateCell'
 import { COL, type CellField, cellKey } from './cells'
 import { EditableText } from './EditableText'
 import { isNavKey, nextCell, type Cell } from './gridNav'
@@ -51,12 +52,13 @@ export interface GridMeta {
   investPending: ReadonlyMap<number, boolean>
 }
 
-type ColumnId = 'name' | 'counterparty' | 'ticker' | 'bank' | 'ccy' | 'balance' | 'qty' | 'price' | 'value' | 'last' | 'change' | 'rub' | 'invest' | 'edit' | 'remove'
+type ColumnId = 'name' | 'counterparty' | 'ticker' | 'matures' | 'bank' | 'ccy' | 'balance' | 'qty' | 'price' | 'value' | 'last' | 'change' | 'rub' | 'invest' | 'edit' | 'remove'
 
 const COLUMN_LABEL: Record<ColumnId, string> = {
   name: 'Name',
   counterparty: 'Counterparty',
   ticker: 'Ticker',
+  matures: 'Matures',
   bank: 'Bank',
   ccy: 'Currency',
   balance: 'Balance',
@@ -76,14 +78,15 @@ const COLUMN_LABEL: Record<ColumnId, string> = {
  * browser shares any extra room across all columns in proportion to these numbers: Name gets a modest share and the
  * data columns (bank, inputs, value, last week, in RUB) grow with it. Wider screens scale every column up together, and
  * all sections end at the same right edge.
- * Budget: the widest column set (MIXED_COLUMNS, 56.25rem = 900 px, Invest, Edit and Remove included; the share/bond/fund set is 55.25rem, the bank and cash sets are narrower) must fit what is
- * left of a 1280 px viewport beside the sidebar when classic scrollbars show (page and grid, about 15 px each).
+ * Budget: the widest column set (MIXED_COLUMNS, 56.25rem = 900 px, Invest, Edit and Remove included; the share/fund set is 55.25rem, the bank and cash sets are
+ * narrower; the bond set has its own BOND_WIDTH and is 56rem) must fit what is left of a 1280 px viewport beside the sidebar when classic scrollbars show (page and grid, about 15 px each).
  * Keep every set at or below that when changing a width or adding a column.
  */
 const COLUMN_WIDTH: Record<ColumnId, string> = {
   name: 'w-26',
   counterparty: 'w-24',
   ticker: 'w-20',
+  matures: 'w-21',
   bank: 'w-24',
   ccy: 'w-18',
   balance: 'w-24',
@@ -98,10 +101,25 @@ const COLUMN_WIDTH: Record<ColumnId, string> = {
   remove: 'w-7',
 }
 
+/**
+ * The bond table has one column more (Matures), so it has its own widths: 56rem (896 px, what two classic scrollbars
+ * leave at 1280 px), the mixed set with a reclassified balance row too. Other classes keep the widths above.
+ */
+const BOND_WIDTH: Partial<Record<ColumnId, string>> = {
+  ticker: 'w-17',
+  bank: 'w-23',
+  ccy: 'w-16',
+  balance: 'w-17',
+  qty: 'w-17',
+  value: 'w-25',
+  change: 'w-17',
+  rub: 'w-20',
+}
+
 const RIGHT: ColumnId[] = ['balance', 'qty', 'price', 'value', 'last', 'change', 'rub']
 
 /** The columns a header click sorts by; Invest, Edit and Remove are not data. */
-const SORTABLE: ColumnId[] = ['name', 'counterparty', 'ticker', 'bank', 'ccy', 'balance', 'qty', 'price', 'value', 'last', 'change', 'rub']
+const SORTABLE: ColumnId[] = ['name', 'counterparty', 'ticker', 'matures', 'bank', 'ccy', 'balance', 'qty', 'price', 'value', 'last', 'change', 'rub']
 
 /**
  * Which columns each asset class gets: only what makes sense for it. The Invest, Edit and Remove columns are added to all.
@@ -115,7 +133,7 @@ const CLASS_COLUMNS: Record<AssetClass, ColumnId[]> = {
   receivable: ['name', 'counterparty', 'ccy', 'balance', 'last', 'change', 'rub'],
   liability: ['name', 'counterparty', 'ccy', 'balance', 'last', 'change', 'rub'],
   share: ['name', 'ticker', 'bank', 'ccy', 'qty', 'price', 'value', 'change', 'rub'],
-  bond: ['name', 'ticker', 'bank', 'ccy', 'qty', 'price', 'value', 'change', 'rub'],
+  bond: ['name', 'ticker', 'matures', 'bank', 'ccy', 'qty', 'price', 'value', 'change', 'rub'],
   fund: ['name', 'ticker', 'bank', 'ccy', 'qty', 'price', 'value', 'change', 'rub'],
   crypto: ['name', 'bank', 'ccy', 'qty', 'price', 'value', 'change', 'rub'],
 }
@@ -384,6 +402,7 @@ export function BalancesGrid(props: BalancesGridProps) {
       name: sortName(i),
       counterparty: p?.counterparty ?? '',
       ticker: ins?.ticker ?? '',
+      matures: ins?.next_date ?? null,
       bank: NO_BANK_CLASSES.includes(i.asset_class) ? '' : (p?.institution ?? ''),
       ccy: i.ccy,
       balance: priced ? null : i.value_ccy,
@@ -406,7 +425,10 @@ export function BalancesGrid(props: BalancesGridProps) {
         // A row reclassified during the draft is edited the way its position's class says, not the way its group says:
         // such a group gets both the balance and the quantity/price columns.
         const mixed = rows.some((r) => isPriced(r) !== PRICED_CLASSES.includes(cls))
-        const columns: ColumnId[] = [...(mixed ? MIXED_COLUMNS : CLASS_COLUMNS[cls]), 'invest', 'edit', 'remove']
+        const base = mixed ? MIXED_COLUMNS : CLASS_COLUMNS[cls]
+        // The mixed set has no Ticker: Matures goes where it would follow it, before Bank.
+        const withDates = mixed && cls === 'bond' ? base.flatMap((c): ColumnId[] => (c === 'bank' ? ['matures', c] : [c])) : base
+        const columns: ColumnId[] = [...withDates, 'invest', 'edit', 'remove']
         const active = columns.includes(sort.key) ? sort : DEFAULT_SORT
         const keyed = new Map(rows.map((r) => [r, sortRowOf(r)]))
         const held = (r: Item) => frozen?.get(r.id) ?? Number.MAX_SAFE_INTEGER
@@ -501,7 +523,7 @@ export function BalancesGrid(props: BalancesGridProps) {
             <table className={cn('w-full table-fixed border-separate border-spacing-0', TABLE_TEXT)} aria-label={`${ASSET_CLASS_LABEL[g.cls]} balances`}>
               <colgroup>
                 {columns.map((c) => (
-                  <col key={c} className={COLUMN_WIDTH[c]} />
+                  <col key={c} className={(g.cls === 'bond' && BOND_WIDTH[c]) || COLUMN_WIDTH[c]} />
                 ))}
               </colgroup>
               <thead>
@@ -644,6 +666,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                       ) : (
                         NONE
                       ),
+                    matures: () => <BondDateCell bond={instrument} />,
                     bank: () =>
                       meta && position && !NO_BANK_CLASSES.includes(item.asset_class) ? (
                         <BankSelect

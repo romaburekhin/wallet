@@ -3,7 +3,7 @@ import { compareDecimal, decimalAbs, decimalMul, decimalSub, divideDecimal, isZe
 
 type Item = components['schemas']['SnapshotItemRead']
 
-export type SortKey = 'name' | 'counterparty' | 'ticker' | 'bank' | 'ccy' | 'balance' | 'qty' | 'price' | 'value' | 'last' | 'change' | 'rub'
+export type SortKey = 'name' | 'counterparty' | 'ticker' | 'matures' | 'bank' | 'ccy' | 'balance' | 'qty' | 'price' | 'value' | 'last' | 'change' | 'rub'
 export type SortDir = 'asc' | 'desc'
 export interface Sort {
   key: SortKey
@@ -13,7 +13,7 @@ export interface Sort {
 /** Every block starts sorted by bank, then name. */
 export const DEFAULT_SORT: Sort = { key: 'bank', dir: 'asc' }
 
-const SORT_KEYS: SortKey[] = ['name', 'counterparty', 'ticker', 'bank', 'ccy', 'balance', 'qty', 'price', 'value', 'last', 'change', 'rub']
+const SORT_KEYS: SortKey[] = ['name', 'counterparty', 'ticker', 'matures', 'bank', 'ccy', 'balance', 'qty', 'price', 'value', 'last', 'change', 'rub']
 const storageKey = (id: string) => `wallet.checkin.sort.${id}`
 
 /** The block's remembered sort, or the default when nothing valid is stored or storage is unavailable. */
@@ -43,10 +43,13 @@ export function saveSort(id: string | undefined, sort: Sort): void {
 
 const TEXT_KEYS: SortKey[] = ['name', 'counterparty', 'ticker', 'bank', 'ccy']
 
-/** What a column header click does: the same column flips its direction; another column starts ascending for text and descending for numbers (biggest first, like the Review tables). */
+/** ISO dates: compared as plain strings. */
+const DATE_KEYS: SortKey[] = ['matures']
+
+/** What a column header click does: the same column flips its direction; another column starts ascending for text and dates (nearest first) and descending for numbers (biggest first, like the Review tables). */
 export function nextSort(current: Sort, key: SortKey): Sort {
   if (current.key === key) return { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
-  return { key, dir: TEXT_KEYS.includes(key) ? 'asc' : 'desc' }
+  return { key, dir: TEXT_KEYS.includes(key) || DATE_KEYS.includes(key) ? 'asc' : 'desc' }
 }
 
 export type Change = { kind: 'none' } | { kind: 'new' } | { kind: 'delta'; delta: string; percent: string | null }
@@ -100,6 +103,7 @@ export interface SortRow {
   name: string
   counterparty: string
   ticker: string
+  matures: string | null
   bank: string
   ccy: string
   balance: string | null
@@ -113,13 +117,14 @@ export interface SortRow {
 
 const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })
 
-/** Empty values go last in either direction; text compares by locale, numbers as exact decimals. */
+/** Empty values go last in either direction; text compares by locale, ISO dates as strings, numbers as exact decimals. */
 function compareKey(a: SortRow, b: SortRow, key: SortKey): { empty: boolean; order: number } {
   const x = a[key]
   const y = b[key]
   const xe = x === null || x === ''
   const ye = y === null || y === ''
   if (xe || ye) return { empty: true, order: xe === ye ? 0 : xe ? 1 : -1 }
+  if (DATE_KEYS.includes(key)) return { empty: false, order: x < y ? -1 : x > y ? 1 : 0 }
   return { empty: false, order: TEXT_KEYS.includes(key) ? text(x, y) : compareDecimal(x, y) }
 }
 
