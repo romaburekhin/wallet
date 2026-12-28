@@ -106,14 +106,15 @@ const COLUMN_WIDTH: Record<ColumnId, string> = {
  * leave at 1280 px), the mixed set with a reclassified balance row too. Other classes keep the widths above.
  */
 const BOND_WIDTH: Partial<Record<ColumnId, string>> = {
-  ticker: 'w-17',
+  ticker: 'w-18',
   bank: 'w-23',
   ccy: 'w-16',
   balance: 'w-17',
   qty: 'w-17',
-  value: 'w-25',
+  value: 'w-22',
   change: 'w-17',
   rub: 'w-20',
+  remove: 'w-9',
 }
 
 const RIGHT: ColumnId[] = ['balance', 'qty', 'price', 'value', 'last', 'change', 'rub']
@@ -837,7 +838,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                           aria-label={`Remove ${item.position_name} from this snapshot`}
                           title="Remove from this snapshot (sold or closed)"
                           onClick={() => onRemove(item.position_id!)}
-                          className="ml-auto grid size-7 place-items-center rounded-(--radius) text-muted-foreground hover:bg-muted hover:text-negative"
+                          className={cn('grid size-7 place-items-center rounded-(--radius) text-muted-foreground hover:bg-muted hover:text-negative', g.cls === 'bond' ? 'mx-auto' : 'ml-auto')}
                         >
                           <Trash2 className="size-4" aria-hidden />
                         </button>
@@ -851,7 +852,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                       {columns.map((c) => (
                         <td
                           key={c}
-                          className={cn(CELL, c === 'name' && 'relative', (c === 'ticker' || c === 'counterparty') && 'overflow-hidden', RIGHT.includes(c) && 'text-right', c === 'invest' && 'px-0', c === 'edit' && 'px-0 text-center', c === 'remove' && 'pr-0 text-right')}
+                          className={cn(CELL, c === 'name' && 'relative', (c === 'ticker' || c === 'counterparty') && 'overflow-hidden', RIGHT.includes(c) && 'text-right', c === 'invest' && 'px-0', c === 'edit' && 'px-0 text-center', c === 'remove' && (g.cls === 'bond' ? 'px-0' : 'pr-0 text-right'))}
                         >
                           {cells[c]()}
                         </td>
