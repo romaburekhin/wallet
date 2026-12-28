@@ -22,5 +22,6 @@ export function readInstrument(stored: Instrument, today: string = moscowToday()
 /** Made-up "MOEX" dates by instrument id, applied by a price refresh. */
 export const MOCK_MOEX_DATES: Record<number, Pick<Instrument, 'maturity_date' | 'put_date' | 'call_date'>> = {
   3: { maturity_date: '2034-03-07', put_date: '2027-03-17', call_date: null },
-  8: { maturity_date: '2031-06-15', put_date: null, call_date: '2028-06-15' },
+  // The call has moved since the instrument was stored, so a refresh visibly changes it.
+  8: { maturity_date: '2031-06-15', put_date: null, call_date: '2028-12-15' },
 }

@@ -5,6 +5,8 @@ import { formatDate } from '@/lib/money'
 
 type Instrument = components['schemas']['InstrumentRead']
 
+const KIND_LABEL: Record<components['schemas']['BondDateKind'], string> = { maturity: 'maturity', put: 'put', call: 'call' }
+
 /**
  * The bond's next key date as the API computed it. A put or call date says so in words under the date; the tooltip and the
  * screen-reader text list every known date.
@@ -29,7 +31,8 @@ export function BondDateCell({ bond }: { bond: Instrument | undefined }) {
         <span className={matured ? 'block text-muted-foreground' : 'num block whitespace-nowrap'}>{matured ? 'Matured' : formatDate(date)}</span>
         {early && <span className="mt-0.5 inline-block rounded-sm border border-current px-1 text-[11px] leading-4 text-muted-foreground">{early}</span>}
       </span>
-      <span className="sr-only">{matured ? `Matured. ${full}` : full}</span>
+      {/* Read aloud: the next date and its kind first, then every date. */}
+      <span className="sr-only">{`${matured ? 'Matured' : 'Next'}: ${KIND_LABEL[bond.next_date_kind ?? 'maturity']} ${formatDate(date)}. ${full}`}</span>
     </span>
   )
 }

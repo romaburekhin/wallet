@@ -83,6 +83,7 @@ function matures(name: string) {
 }
 const shown = (name: string) => matures(name).querySelector('[aria-hidden]')!.textContent
 const tooltip = (name: string) => matures(name).querySelector('[title]')?.getAttribute('title')
+const spoken = (name: string) => matures(name).querySelector('.sr-only')!.textContent
 const order = () => screen.getAllByRole('button', { name: /^Rename Bond/ }).map((b) => b.getAttribute('aria-label')!.replace('Rename Bond ', ''))
 
 describe('the Matures column', () => {
@@ -90,7 +91,7 @@ describe('the Matures column', () => {
     renderGrid()
     expect(shown('Bond 1')).toBe('Mar 17, 2027put')
     expect(tooltip('Bond 1')).toBe('Put Mar 17, 2027 (you can sell it back to the issuer) · Maturity Mar 7, 2034')
-    expect(within(matures('Bond 1')).getByText(tooltip('Bond 1')!).className).toContain('sr-only')
+    expect(spoken('Bond 1')).toBe(`Next: put Mar 17, 2027. ${tooltip('Bond 1')}`)
     expect(shown('Bond 2')).toBe('Jun 15, 2028call')
     expect(tooltip('Bond 2')).toBe('Call Jun 15, 2028 (the issuer can redeem early) · Maturity Jun 15, 2031')
     expect(shown('Bond 3')).toBe('Jan 5, 2027')
@@ -102,6 +103,21 @@ describe('the Matures column', () => {
     expect(tooltip('Bond 4')).toBe('Maturity Nov 20, 2025')
     expect(shown('Bond 5')).toBe('—')
     expect(within(matures('Bond 5')).getByText('No date known')).toBeTruthy()
+  })
+
+  it('says a passed put or call is passed and speaks the next date first', () => {
+    // Stored order would read the passed put before the maturity that is next.
+    BONDS.push(bond(6, { put_date: '2025-03-17', call_date: '2026-12-28', maturity_date: '2034-03-07' }))
+    BONDS.push(bond(7, { put_date: '2025-03-17', maturity_date: '2034-03-07' }))
+    try {
+      renderGrid()
+      // Today is not passed yet.
+      expect(tooltip('Bond 6')).toBe('Put Mar 17, 2025 (passed) · Call Dec 28, 2026 (the issuer can redeem early) · Maturity Mar 7, 2034')
+      expect(spoken('Bond 7')).toBe('Next: maturity Mar 7, 2034. Put Mar 17, 2025 (passed) · Maturity Mar 7, 2034')
+      expect(spoken('Bond 4')).toBe('Matured: maturity Nov 20, 2025. Maturity Nov 20, 2025')
+    } finally {
+      BONDS.splice(5)
+    }
   })
 
   it('takes today from Moscow', () => {

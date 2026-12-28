@@ -40,11 +40,17 @@ interface InstrumentEdits {
 
 type DateKey = 'maturity_date' | 'put_date' | 'call_date'
 
-const DATE_FIELDS: { key: DateKey; label: string }[] = [
-  { key: 'maturity_date', label: 'Maturity (optional)' },
-  { key: 'put_date', label: 'Put option (optional)' },
-  { key: 'call_date', label: 'Call option (optional)' },
+const DATE_FIELDS: { key: DateKey; name: string }[] = [
+  { key: 'maturity_date', name: 'Maturity' },
+  { key: 'put_date', name: 'Put option' },
+  { key: 'call_date', name: 'Call option' },
 ]
+
+/** Chrome takes a typed two-digit year as 0027: a date before this is a typo, not a bond date. */
+const EARLIEST_BOND_DATE = '1990-01-01'
+
+/** "Use MOEX dates" counts only while the form's price source is MOEX. */
+const wantsMoexDates = (edits: InstrumentEdits | null, source: PriceSource) => Boolean(edits?.useMoexDates) && source === 'moex'
 
 /** The bond's dates: typing one makes them manual; a MOEX-priced bond can hand them back. */
 function BondDateFields({
@@ -59,7 +65,8 @@ function BondDateFields({
   onChange: (change: Pick<InstrumentEdits, 'dates' | 'useMoexDates'>) => void
 }) {
   const changed = changedDates(bond, edits)
-  const hint = edits?.useMoexDates
+  const useMoex = wantsMoexDates(edits, source)
+  const hint = useMoex
     ? 'After you save, MOEX dates return on the next price refresh.'
     : Object.keys(changed).length > 0
       ? 'Dates you edit become manual: a price refresh no longer replaces them.'
@@ -72,8 +79,8 @@ function BondDateFields({
     <fieldset className="flex min-w-0 flex-col gap-2 sm:col-span-2">
       <legend className="sr-only">Bond dates</legend>
       <div className="grid gap-4 sm:grid-cols-3">
-        {DATE_FIELDS.map(({ key, label }) => (
-          <Field key={key} label={label}>
+        {DATE_FIELDS.map(({ key, name }) => (
+          <Field key={key} label={`${name} (optional)`}>
             {(a) => (
               <TextInput
                 {...a}
@@ -89,8 +96,8 @@ function BondDateFields({
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {bond.dates_manual && source === 'moex' && (
-          <Button type="button" variant="outline" size="sm" onClick={() => onChange(edits?.useMoexDates ? { useMoexDates: false } : { dates: undefined, useMoexDates: true })}>
-            {edits?.useMoexDates ? 'Keep manual dates' : 'Use MOEX dates'}
+          <Button type="button" variant="outline" size="sm" onClick={() => onChange(useMoex ? { useMoexDates: false } : { dates: undefined, useMoexDates: true })}>
+            {useMoex ? 'Keep manual dates' : 'Use MOEX dates'}
           </Button>
         )}
         <p role="status" className="text-xs text-muted-foreground">
@@ -380,6 +387,14 @@ function FormBody({
       setLocalError('Finish the date or clear the field.')
       return
     }
+    if (editing && existingInstrument && form.assetClass === 'bond' && !wantsMoexDates(edits, instrumentSource)) {
+      const changed = changedDates(existingInstrument, edits)
+      const early = DATE_FIELDS.find(({ key }) => changed[key] && changed[key] < EARLIEST_BOND_DATE)
+      if (early) {
+        setLocalError(`${early.name}: the date is before 1990. Type the year with four digits.`)
+        return
+      }
+    }
     if (editing && existingInstrument && instrumentSourceTouched && instrumentSource !== 'manual' && instrumentExternalId.trim() === '') return
     if (needsCurrencyConfirm && !confirmed) {
       setConfirmingCurrency(true)
@@ -440,7 +455,7 @@ function FormBody({
             if (edits?.priceSource !== undefined && edits.priceSource !== existingInstrument.price_source) patch.price_source = edits.priceSource
             if (edits?.externalId !== undefined && orNull(edits.externalId) !== (existingInstrument.external_id ?? null)) patch.external_id = orNull(edits.externalId)
             if (form.assetClass === 'bond') {
-              if (edits?.useMoexDates) patch.dates_manual = false
+              if (wantsMoexDates(edits, instrumentSource)) patch.dates_manual = false
               else Object.assign(patch, changedDates(existingInstrument, edits))
             }
             if (Object.keys(patch).length) await updateInstrument.mutateAsync({ id: existingInstrument.id, body: patch })
