@@ -49,6 +49,19 @@ def instrument_read(instrument: Instrument) -> InstrumentRead:
     )
 
 
+def drop_foreign_dates(instrument: Instrument, old_source: PriceSource, old_id: str | None) -> None:
+    """Clear fetched dates after an instrument was pointed at another security: a different
+    external id, or a different automatic source. Going manual is not that (the security is the
+    same, and MOEX no longer returns a redeemed bond), and hand-typed dates are never touched."""
+    source, new_id = instrument.price_source, instrument.external_id
+    if instrument.dates_manual or source == PriceSource.MANUAL:
+        return
+    other_id = old_id is not None and new_id is not None and new_id != old_id
+    other_source = old_source not in (PriceSource.MANUAL, source)
+    if other_id or other_source:
+        instrument.maturity_date = instrument.put_date = instrument.call_date = None
+
+
 def _takes_dates(instrument: Instrument) -> bool:
     return (
         instrument.asset_class == AssetClass.BOND

@@ -29,6 +29,7 @@ from app.providers.moex import MoexSecurity, find_security, moex_client
 from app.providers.prices import PriceProviderUnavailable
 from app.schemas.enums import AssetClass, PriceSource
 from app.schemas.instrument import PriceSourceSuggestion, PriceSourceSuggestionRequest
+from app.services.bond_dates import drop_foreign_dates
 from app.services.errors import UpstreamError
 
 LUNA_COIN_ID = "terra-luna-2"
@@ -244,8 +245,10 @@ def apply_mappings(session: Session, proposals: list[Proposal]) -> int:
             item = session.get(Instrument, proposal.instrument_id)
             if item is None:
                 raise LookupError(f"instrument {proposal.instrument_id} not found")
+            old_key = (item.price_source, item.external_id)
             item.price_source = proposal.proposed_source
             item.external_id = proposal.proposed_id
+            drop_foreign_dates(item, *old_key)
             item.face_value = proposal.proposed_face_value
             session.flush()
             count += 1

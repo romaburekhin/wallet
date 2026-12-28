@@ -5,6 +5,7 @@ Made-up instruments and dates; "today" is pinned.
 
 import datetime as dt
 import threading
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,7 +22,7 @@ from app.services import bond_dates
 from app.services.bond_dates import next_key_date
 from tests.conftest import FakePriceProvider
 from tests.test_checkin_api import _upsert
-from tests.test_prices_service import FRIDAY, _draft, _refresh, _security
+from tests.test_prices_service import FRIDAY, _detail, _draft, _refresh, _row, _security
 
 client = TestClient(app)
 
@@ -195,7 +196,8 @@ def test_the_database_rejects_dates_on_a_non_bond() -> None:
 
 @pytest.mark.parametrize(
     "change",
-    [{"external_id": "OTHER"}, {"price_source": "manual"}, {"price_source": "yahoo"}],
+    [{"external_id": "OTHER"}, {"price_source": "yahoo"}],
+    ids=["other-id", "other-source"],
 )
 def test_pointing_elsewhere_clears_fetched_dates(change: dict) -> None:
     bond = _instrument()
@@ -205,6 +207,32 @@ def test_pointing_elsewhere_clears_fetched_dates(change: dict) -> None:
 
     assert _triple(body) == (None, None, None)
     assert body["dates_manual"] is False
+
+
+@pytest.mark.parametrize(
+    "to_manual",
+    [{"price_source": "manual"}, {"price_source": "manual", "external_id": None}],
+    ids=["id-kept", "id-dropped"],
+)
+def test_a_round_trip_through_manual_keeps_the_dates(to_manual: dict) -> None:
+    bond = _instrument()
+    _store(bond["id"], maturity="2025-01-01", put="2024-01-01")  # redeemed: MOEX forgot it
+
+    manual = _patch(bond["id"], **to_manual).json()
+    back = _patch(bond["id"], price_source="moex", external_id="TBOND").json()
+
+    for body in (manual, back):
+        assert _triple(body) == ("2025-01-01", "2024-01-01", None)
+
+
+def test_returning_from_manual_to_another_id_clears() -> None:
+    bond = _instrument()
+    _store(bond["id"], maturity="2030-01-01")
+    _patch(bond["id"], price_source="manual")
+
+    body = _patch(bond["id"], price_source="moex", external_id="OTHER").json()
+
+    assert body["maturity_date"] is None
 
 
 def test_pointing_elsewhere_keeps_manual_dates() -> None:
@@ -242,6 +270,38 @@ def test_resending_the_same_source_and_id_keeps_dates() -> None:
     body = _patch(bond["id"], price_source="moex", external_id=" TBOND ").json()
 
     assert body["maturity_date"] == "2030-01-01"
+
+
+def _wait_for_a_blocked_backend() -> None:
+    query = text(
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    for _ in range(200):
+        with engine.connect() as conn:
+            if conn.execute(query).scalar_one():
+                return
+        time.sleep(0.02)
+    raise AssertionError("the PATCH never waited for the lock")
+
+
+def test_patch_does_not_deadlock_with_a_refresh_holding_the_instrument() -> None:
+    """A refresh caching a quote holds KEY SHARE on the instrument (the foreign key) and then
+    locks it to write dates. A PATCH of a unique column must wait before taking any lock."""
+    bond = _instrument()
+    responses: list = []
+    patching = threading.Thread(
+        target=lambda: responses.append(_patch(bond["id"], ticker="TMOVED"))
+    )
+    lock = "SELECT id FROM instruments WHERE id = :id FOR "
+    with engine.connect() as refresh, refresh.begin():
+        refresh.execute(text(lock + "KEY SHARE"), {"id": bond["id"]})
+        patching.start()
+        _wait_for_a_blocked_backend()
+        refresh.execute(text(lock + "NO KEY UPDATE"), {"id": bond["id"]})
+    patching.join(timeout=10)
+
+    assert [response.status_code for response in responses] == [200]
 
 
 # --- refresh ---------------------------------------------------------------------------------
@@ -370,6 +430,31 @@ def test_refresh_survives_a_date_failure(
 
     assert result[bond["id"]].status == PriceRefreshStatus.UPDATED
     assert logged == ["Could not fetch bond dates"]
+    assert _get(bond["instrument_id"])["maturity_date"] == "2029-01-01"
+
+
+def test_a_database_error_while_storing_dates_keeps_the_prices(
+    session: Session, price_providers: Providers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bond = _bond_position()
+    _store(bond["instrument_id"], maturity="2029-01-01")
+    snapshot_id = _draft([bond])
+    moex = price_providers[PriceSource.MOEX]
+    moex.quote("TBOND", "1001", "RUB", FRIDAY)
+    moex.bond_dates["TBOND"] = dates("2030-01-01")
+    real_apply = bond_dates.apply
+
+    def write_then_fail(db: Session, wanted, found) -> int:
+        real_apply(db, wanted, found)
+        db.execute(text("SELECT 1 / 0"))
+        return 0
+
+    monkeypatch.setattr(bond_dates, "apply", write_then_fail)
+
+    result = _refresh(session, snapshot_id, price_providers)
+
+    assert result[bond["id"]].status == PriceRefreshStatus.UPDATED
+    assert _row(_detail(snapshot_id), bond)["price"] == "1001.00000000"
     assert _get(bond["instrument_id"])["maturity_date"] == "2029-01-01"
 
 

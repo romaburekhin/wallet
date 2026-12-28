@@ -1,5 +1,6 @@
 """Price-source mapping: proposals from fake lookups, dry run and one-transaction apply."""
 
+import datetime as dt
 from dataclasses import replace
 from decimal import Decimal
 
@@ -69,6 +70,41 @@ def add(
 
 def by_ticker(proposals: list[Proposal]) -> dict[str, Proposal]:
     return {p.ticker: p for p in proposals}
+
+
+@pytest.mark.parametrize(
+    ("old_source", "old_id", "manual", "expected"),
+    [
+        (PriceSource.MOEX, "OLD", False, None),
+        (PriceSource.MOEX, "OLD", True, dt.date(2030, 1, 1)),
+        (PriceSource.MANUAL, None, False, dt.date(2030, 1, 1)),
+    ],
+    ids=["repointed", "typed-dates", "returning-from-manual"],
+)
+def test_apply_drops_fetched_dates_of_the_previous_security(
+    session: Session,
+    old_source: PriceSource,
+    old_id: str | None,
+    manual: bool,
+    expected: dt.date | None,
+) -> None:
+    bond = add(
+        session,
+        "BONDX",
+        AssetClass.BOND,
+        isin="RU0000000001",
+        source=old_source,
+        external_id=old_id,
+    )
+    bond.maturity_date = dt.date(2030, 1, 1)
+    bond.dates_manual = manual
+    session.commit()
+    found = {"RU0000000001": moex_security("NEW", D("1000"))}
+
+    apply_mappings(session, propose_mappings(session, lookups(found)))
+
+    session.refresh(bond)
+    assert (bond.external_id, bond.maturity_date) == ("NEW", expected)
 
 
 def test_proposals_per_class(session: Session) -> None:

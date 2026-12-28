@@ -6,6 +6,7 @@ import json
 import httpx
 import pytest
 
+from app.providers import moex
 from app.providers.moex import MoexProvider
 from app.providers.prices import BondDates
 
@@ -71,14 +72,50 @@ def test_one_entry_per_security_main_board_first() -> None:
     assert result == {"TEST1": BondDates(maturity=dt.date(2030, 5, 1), put=None, call=None)}
 
 
-@pytest.mark.parametrize("value", ["0000-00-00", "", "soon", "2030-02-30", 20300101, None])
-def test_perpetual_and_malformed_dates_are_null(value: object) -> None:
+@pytest.mark.parametrize("value", ["0000-00-00", "", None])
+def test_no_date_is_null(value: object) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return _answer([["TEST1", "TQCB", value, value, "2027-01-01"]])
 
     result = _provider(handler).fetch_bond_dates(["TEST1"])
 
     assert result == {"TEST1": BondDates(maturity=None, put=dt.date(2027, 1, 1), call=None)}
+
+
+@pytest.mark.parametrize("value", ["soon", "2030-02-30", "0000-00-01", 20300101, False])
+@pytest.mark.parametrize("column", [2, 3, 4], ids=["maturity", "call", "put"])
+def test_an_unreadable_date_leaves_the_bond_out(value: object, column: int) -> None:
+    bad: list = ["TEST1", "TQCB", "2030-01-01", None, None]
+    bad[column] = value
+    good = ["TEST2", "TQCB", "2031-01-01", None, None]
+
+    result = _provider(lambda request: _answer([bad, good])).fetch_bond_dates(["TEST1", "TEST2"])
+
+    assert sorted(result) == ["TEST2"]
+
+
+def test_only_the_chosen_board_row_is_read() -> None:
+    rows = [
+        ["TEST1", "SPOB", "soon", None, None],
+        ["TEST1", "TQCB", "2030-01-01", None, None],
+        ["TEST2", "TQCB", "soon", None, None],
+        ["TEST2", "SPOB", "2030-01-01", None, None],
+    ]
+
+    result = _provider(lambda request: _answer(rows)).fetch_bond_dates(["TEST1", "TEST2"])
+
+    assert result == {"TEST1": BondDates(maturity=dt.date(2030, 1, 1), put=None, call=None)}
+
+
+def test_an_unreadable_date_is_warned_about(monkeypatch: pytest.MonkeyPatch) -> None:
+    warned: list[str] = []
+    monkeypatch.setattr(moex.logger, "warning", lambda message, *args: warned.append(message))
+
+    _provider(lambda r: _answer([["TEST1", "TQCB", "soon", None, None]])).fetch_bond_dates(
+        ["TEST1"]
+    )
+
+    assert len(warned) == 1 and "unreadable date" in warned[0]
 
 
 def test_ids_are_chunked_by_ten() -> None:

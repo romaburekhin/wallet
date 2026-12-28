@@ -321,30 +321,34 @@ def _candidate_boards(
 
 
 def _date(value: Any) -> dt.date | None:
-    """An ISS date, or None for null, "0000-00-00" and anything malformed."""
+    """An ISS date; None for "no date" (null, "" or "0000-00-00", a perpetual bond). Raises
+    ValueError for anything else unreadable: unknown is not the same as "no date"."""
+    if value is None or value in ("", "0000-00-00"):
+        return None
     if not isinstance(value, str):
-        return None
-    try:
-        return dt.date.fromisoformat(value)
-    except ValueError:
-        return None
+        raise ValueError("not a date string")
+    return dt.date.fromisoformat(value)
 
 
 def parse_bond_dates(payload: dict[str, Any]) -> dict[str, BondDates] | None:
-    """Dates by upper-cased SECID, from the main board's row when there are several boards.
-    None when the answer lacks a column: unknown is not the same as "no date"."""
+    """Dates by upper-cased SECID, from the main board's row when there are several boards. A
+    bond with an unreadable date is left out. None when the answer lacks a column."""
     block = payload.get("securities")
     if not isinstance(block, dict) or not set(_DATE_COLUMNS) <= set(block.get("columns") or []):
         return None
     rows = sorted(_rows(payload, "securities"), key=lambda row: row.get("BOARDID") in _MAIN_BOARDS)
-    return {  # a main-board row comes last, so it wins
-        str(row.get("SECID")).upper(): BondDates(
-            maturity=_date(row.get("MATDATE")),
-            put=_date(row.get("PUTOPTIONDATE")),
-            call=_date(row.get("CALLOPTIONDATE")),
-        )
-        for row in rows
-    }
+    chosen = {str(row.get("SECID")).upper(): row for row in rows}  # a main-board row wins
+    dates: dict[str, BondDates] = {}
+    for secid, row in chosen.items():
+        try:
+            dates[secid] = BondDates(
+                maturity=_date(row.get("MATDATE")),
+                put=_date(row.get("PUTOPTIONDATE")),
+                call=_date(row.get("CALLOPTIONDATE")),
+            )
+        except ValueError:
+            logger.warning("MOEX gave an unreadable date for a bond; its stored dates are kept")
+    return dates
 
 
 @dataclass(frozen=True)

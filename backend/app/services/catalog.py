@@ -17,6 +17,7 @@ from app.schemas.enums import AssetClass, PriceSource, SnapshotStatus
 from app.schemas.institution import InstitutionRename, InstitutionRenameResult
 from app.schemas.instrument import InstrumentCreate, InstrumentUpdate
 from app.schemas.position import PositionCreate, PositionUpdate
+from app.services.bond_dates import drop_foreign_dates
 from app.services.errors import Conflict, NotFound, ValidationFailed
 from app.services.revalue import revalue_draft_rows
 
@@ -74,9 +75,7 @@ _DATE_FIELDS = ("maturity_date", "put_date", "call_date")
 
 
 def get_instrument(session: Session, instrument_id: int, *, lock: bool = False) -> Instrument:
-    instrument = session.get(
-        Instrument, instrument_id, with_for_update={"key_share": True} if lock else None
-    )
+    instrument = session.get(Instrument, instrument_id, with_for_update=lock or None)
     if instrument is None:
         raise NotFound(f"Instrument {instrument_id} not found")
     return instrument
@@ -111,7 +110,9 @@ def update_instrument(
 ) -> Instrument:
     """Partial update. A currency change carries over to every position on the instrument
     and to their rows in the open check-in draft; all of it commits or none of it does."""
-    # Locked: a price refresh may be writing this instrument's bond dates.
+    # Locked: a price refresh may be writing this instrument's bond dates. A plain FOR UPDATE,
+    # as columns of unique constraints may change: upgrading a weaker lock later can deadlock
+    # with a refresh that holds KEY SHARE (its quote cache insert). Taken before anything else.
     instrument = get_instrument(session, instrument_id, lock=True)
     changes = payload.model_dump(exclude_unset=True)
     if "external_id" in changes:
@@ -132,12 +133,11 @@ def update_instrument(
         for field, value in changes.items():
             setattr(instrument, field, value)
         _require_external_id(instrument.price_source, instrument.external_id)
-        repointed = (instrument.price_source, instrument.external_id) != old_key
-        if repointed and not sent_dates and not instrument.dates_manual:
-            # Fetched dates belong to the security the instrument pointed to before.
-            for field in _DATE_FIELDS:
-                setattr(instrument, field, None)
-        if repointed or instrument.ccy != old_ccy:
+        if not sent_dates:
+            drop_foreign_dates(instrument, *old_key)
+        if (instrument.price_source, instrument.external_id) != old_key or (
+            instrument.ccy != old_ccy
+        ):
             # Cached quotes belong to the old source, id and currency.
             session.execute(
                 delete(InstrumentPrice).where(InstrumentPrice.instrument_id == instrument.id)
