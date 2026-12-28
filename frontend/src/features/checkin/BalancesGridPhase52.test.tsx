@@ -52,7 +52,7 @@ function position(id: number, name: string, extra: Partial<Position> = {}): Posi
 }
 
 function instrument(id: number, ticker: string, extra: Partial<Instrument> = {}): Instrument {
-  return { id, asset_class: 'share', ticker, isin: null, name: `${ticker} Inc`, ccy: 'RUB', face_value: null, price_source: 'manual', external_id: null, ...extra }
+  return { id, asset_class: 'share', ticker, isin: null, name: `${ticker} Inc`, ccy: 'RUB', face_value: null, price_source: 'manual', external_id: null, dates_manual: false, ...extra }
 }
 
 function metaOf(positions: Position[], instruments: Instrument[] = [], extra: Partial<GridMeta> = {}): GridMeta {

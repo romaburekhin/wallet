@@ -11,9 +11,11 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
-beforeEach(() => {
+beforeEach(async () => {
   setMockDelay(0)
   resetMockState()
+  // The mock bonds that only show date states (no history) would change the row counts below.
+  for (const id of [18, 19, 20]) await mockApi.updatePosition(id, { is_active: false })
 })
 
 function renderApp(step = 'shares') {

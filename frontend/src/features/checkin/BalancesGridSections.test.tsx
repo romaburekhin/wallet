@@ -81,7 +81,7 @@ describe('BalancesGrid sections per asset class', () => {
     expect(headersOf('Receivables')).toEqual(['Name', 'Counterparty', ...money])
     expect(headersOf('Liabilities')).toEqual(['Name', 'Counterparty', ...money])
     expect(headersOf('Shares')).toEqual(['Name', 'Ticker', 'Bank', ...qtyPrice])
-    expect(headersOf('Bonds')).toEqual(['Name', 'Ticker', 'Bank', ...qtyPrice])
+    expect(headersOf('Bonds')).toEqual(['Name', 'Ticker', 'Matures', 'Bank', ...qtyPrice])
     expect(headersOf('Funds')).toEqual(['Name', 'Ticker', 'Bank', ...qtyPrice])
     expect(headersOf('Crypto')).toEqual(['Name', 'Bank', ...qtyPrice])
   })

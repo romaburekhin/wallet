@@ -1,0 +1,140 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import type { components } from '@/api/schema'
+import { readInstrument } from '@/api/mocks/bondDates'
+import { moscowToday } from '@/lib/dates'
+import { BalancesGrid, type GridMeta } from './BalancesGrid'
+import { nextSort } from './gridSort'
+
+type Item = components['schemas']['SnapshotItemRead']
+type Instrument = components['schemas']['InstrumentRead']
+type Position = components['schemas']['PositionRead']
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-28T12:00:00Z'))
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  window.localStorage.clear()
+})
+
+function bond(id: number, extra: Partial<Instrument>): Instrument {
+  const stored: Instrument = { id, asset_class: 'bond', ticker: `B${id}`, isin: null, name: `Bond ${id}`, ccy: 'RUB', price_source: 'manual', dates_manual: false, ...extra }
+  return readInstrument(stored, '2026-12-28')
+}
+
+const BONDS = [
+  bond(1, { put_date: '2027-03-17', maturity_date: '2034-03-07' }),
+  bond(2, { call_date: '2028-06-15', maturity_date: '2031-06-15' }),
+  bond(3, { maturity_date: '2027-01-05' }),
+  bond(4, { maturity_date: '2025-11-20' }),
+  bond(5, {}),
+]
+
+function renderGrid() {
+  const items: Item[] = BONDS.map((b) => ({
+    id: b.id,
+    position_id: b.id,
+    position_name: b.name,
+    asset_class: 'bond',
+    qty: '1.00000000',
+    price: '1000.0000',
+    ccy: 'RUB',
+    fx_rate: '1.00000000',
+    value_ccy: '1000.0000',
+    value_base: '1000.0000',
+    in_invest_portfolio: true,
+    price_origin: null,
+    price_date: null,
+  }))
+  const positions = BONDS.map((b): [number, Position] => [
+    b.id,
+    { id: b.id, name: b.name, asset_class: 'bond', ccy: 'RUB', institution: null, instrument_id: b.id, counterparty: null, in_invest_portfolio: true, comment: null, is_active: true, created_at: '2026-01-01T00:00:00Z' },
+  ])
+  const meta: GridMeta = {
+    positions: new Map(positions),
+    instruments: new Map(BONDS.map((b) => [b.id, b])),
+    banks: [],
+    currencies: ['RUB'],
+    onCurrency: vi.fn(),
+    onBank: vi.fn(),
+    onRenamePosition: vi.fn(async () => null),
+    onRenameInstrument: vi.fn(async () => null),
+    onTicker: vi.fn(async () => null),
+    onRenameBank: vi.fn(async () => null),
+    onUseExisting: vi.fn(async () => null),
+    onInvest: vi.fn(),
+    onEdit: vi.fn(),
+    onUseAutoPrice: vi.fn(),
+    priceBusy: false,
+    investPending: new Map(),
+  }
+  render(
+    <BalancesGrid items={items} meta={meta} sortId="bonds-test" isPriced={() => true} notes={{}} rowErrors={{}} issues={new Map()} texts={{}} dirty={new Set()} errors={{}} classTotals={new Map()} onText={vi.fn()} onPasteReject={vi.fn()} onCommit={vi.fn()} onRemove={vi.fn()} />,
+  )
+}
+
+/** The Matures cell of a bond's row. */
+function matures(name: string) {
+  const row = screen.getByRole('button', { name: `Rename ${name}` }).closest('tr')!
+  return within(row).getAllByRole('cell')[2]
+}
+const shown = (name: string) => matures(name).querySelector('[aria-hidden]')!.textContent
+const tooltip = (name: string) => matures(name).querySelector('[title]')?.getAttribute('title')
+const spoken = (name: string) => matures(name).querySelector('.sr-only')!.textContent
+const order = () => screen.getAllByRole('button', { name: /^Rename Bond/ }).map((b) => b.getAttribute('aria-label')!.replace('Rename Bond ', ''))
+
+describe('the Matures column', () => {
+  it('marks a put or a call in words and lists every known date', () => {
+    renderGrid()
+    expect(shown('Bond 1')).toBe('Mar 17, 2027put')
+    expect(tooltip('Bond 1')).toBe('Put Mar 17, 2027 (you can sell it back to the issuer) · Maturity Mar 7, 2034')
+    expect(spoken('Bond 1')).toBe(`Next: put Mar 17, 2027. ${tooltip('Bond 1')}`)
+    expect(shown('Bond 2')).toBe('Jun 15, 2028call')
+    expect(tooltip('Bond 2')).toBe('Call Jun 15, 2028 (the issuer can redeem early) · Maturity Jun 15, 2031')
+    expect(shown('Bond 3')).toBe('Jan 5, 2027')
+  })
+
+  it('shows a redeemed bond as Matured and an undated one as a dash', () => {
+    renderGrid()
+    expect(shown('Bond 4')).toBe('Matured')
+    expect(tooltip('Bond 4')).toBe('Maturity Nov 20, 2025')
+    expect(shown('Bond 5')).toBe('—')
+    expect(within(matures('Bond 5')).getByText('No date known')).toBeTruthy()
+  })
+
+  it('says a passed put or call is passed and speaks the next date first', () => {
+    // Stored order would read the passed put before the maturity that is next.
+    BONDS.push(bond(6, { put_date: '2025-03-17', call_date: '2026-12-28', maturity_date: '2034-03-07' }))
+    BONDS.push(bond(7, { put_date: '2025-03-17', maturity_date: '2034-03-07' }))
+    try {
+      renderGrid()
+      // Today is not passed yet.
+      expect(tooltip('Bond 6')).toBe('Put Mar 17, 2025 (passed) · Call Dec 28, 2026 (the issuer can redeem early) · Maturity Mar 7, 2034')
+      expect(spoken('Bond 7')).toBe('Next: maturity Mar 7, 2034. Put Mar 17, 2025 (passed) · Maturity Mar 7, 2034')
+      expect(spoken('Bond 4')).toBe('Matured: maturity Nov 20, 2025. Maturity Nov 20, 2025')
+    } finally {
+      BONDS.splice(5)
+    }
+  })
+
+  it('takes today from Moscow', () => {
+    // 22:00 UTC on Dec 27 is already Dec 28 in Moscow.
+    expect(moscowToday(new Date('2026-12-27T22:00:00Z'))).toBe('2026-12-28')
+    expect(moscowToday(new Date('2026-12-27T20:00:00Z'))).toBe('2026-12-27')
+  })
+
+  it('sorts nearest first, keeps undated rows last both ways and remembers the sort', () => {
+    renderGrid()
+    expect(nextSort({ key: 'bank', dir: 'asc' }, 'matures')).toEqual({ key: 'matures', dir: 'asc' })
+    fireEvent.click(screen.getByRole('button', { name: 'Matures' }))
+    expect(order()).toEqual(['4', '3', '1', '2', '5'])
+    fireEvent.click(screen.getByRole('button', { name: 'Matures' }))
+    expect(order()).toEqual(['2', '1', '3', '4', '5'])
+    cleanup()
+    renderGrid()
+    expect(order()).toEqual(['2', '1', '3', '4', '5'])
+  })
+})

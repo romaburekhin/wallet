@@ -14,6 +14,7 @@ const row = (id: number, extra: Partial<SortRow> = {}): SortRow => ({
   name: `Row ${id}`,
   counterparty: '',
   ticker: '',
+  matures: null,
   bank: '',
   ccy: 'RUB',
   balance: null,
