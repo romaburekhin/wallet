@@ -389,3 +389,16 @@ def test_concurrent_seeding_happens_once(session: Session) -> None:
     assert _mode() == "demo"
     assert _count("positions") == len(demo._POSITIONS)
     assert _count("snapshots") == demo.FINAL_WEEKS + 1
+
+
+def test_demo_bonds_have_dates_and_one_shows_an_earlier_put(session: Session) -> None:
+    assert _seed(session) is True
+
+    bonds = {i["ticker"]: i for i in _get("/api/instruments?asset_class=bond")}
+
+    assert all(bond["dates_manual"] for bond in bonds.values())
+    assert bonds["DGOV38"]["maturity_date"].startswith("2038-")
+    assert bonds["DEUR27"]["maturity_date"].startswith("2027-")
+    assert bonds["DGOV38"]["put_date"] < bonds["DGOV38"]["maturity_date"]
+    assert bonds["DGOV38"]["next_date_kind"] == "put"
+    assert bonds["DEUR27"]["next_date_kind"] == "maturity"

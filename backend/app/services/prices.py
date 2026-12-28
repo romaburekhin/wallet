@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.models import Currency, Instrument, InstrumentPrice, Position, Snapshot, SnapshotItem
 from app.providers.cbr import moscow_today
 from app.providers.prices import (
+    BondDates,
     PriceError,
     PriceProvider,
     PriceProviderUnavailable,
@@ -28,6 +29,7 @@ from app.providers.prices import (
 )
 from app.schemas.enums import PriceOrigin, PriceRefreshStatus, PriceSource, SnapshotStatus
 from app.schemas.snapshot import PriceRefreshRow
+from app.services import bond_dates
 from app.services.catalog import SECURITY_CLASSES
 from app.services.checkin import (
     _MAX_VALUE,
@@ -59,6 +61,9 @@ def refresh_prices(
     skipped. A provider failing makes only its rows `failed`; the rest still update.
     404 unknown snapshot, 409 not a draft. With `position_ids`, only those rows are reported;
     ids that are not priced rows of the snapshot are ignored.
+
+    The bond dates of the covered instruments are updated too (see `bond_dates`), hand-typed
+    rows included; that never changes a row's status or fails the refresh.
     """
     explicit = frozenset(position_ids) if position_ids is not None else None
 
@@ -81,13 +86,17 @@ def refresh_prices(
     for item, instrument in rows:
         if instrument is not None:
             allowed_ccys.setdefault(instrument.id, {base_ccy}).add(item.ccy)
+    dated = bond_dates.targets(instrument for _, instrument in rows)
     session.rollback()  # end the read transaction: the network calls below hold no lock
 
-    fetched = _validated(
-        _fetch(providers, date, {i: w for i, w in wanted.items() if i not in cached}),
-        allowed_ccys,
-        known_ccys,
-    )
+    with ThreadPoolExecutor(max_workers=1) as pool:  # dates alongside the prices
+        pending_dates = pool.submit(bond_dates.fetch, providers.get(PriceSource.MOEX), dated)
+        fetched = _validated(
+            _fetch(providers, date, {i: w for i, w in wanted.items() if i not in cached}),
+            allowed_ccys,
+            known_ccys,
+        )
+        found_dates = pending_dates.result()  # never raises
     quotes: dict[int, Quote | PriceError] = {**cached, **fetched}
 
     with _transaction(session):
@@ -96,6 +105,7 @@ def refresh_prices(
             raise Conflict("The week's date changed, refresh again")
         if use_cache:
             _store_quotes(session, date, wanted, fetched)
+        _store_bond_dates(session, dated, found_dates)
         # The face value follows only the latest check-in draft: a reopened past week (or any
         # week that is not the latest) must not overwrite it.
         update_face_value = not _is_reopened(session, snapshot_id) and (
@@ -105,6 +115,17 @@ def refresh_prices(
             _refresh_row(item, instrument, quotes, explicit, base_ccy, update_face_value)
             for item, instrument in _load_rows(session, snapshot_id, explicit)
         ]
+
+
+def _store_bond_dates(
+    session: Session, dated: Mapping[int, str], found: Mapping[str, BondDates]
+) -> None:
+    """In a savepoint: a failure here must not cost the refreshed prices."""
+    try:
+        with session.begin_nested():
+            bond_dates.apply(session, dated, found)
+    except Exception:
+        logger.exception("Could not store bond dates")
 
 
 def _validated(

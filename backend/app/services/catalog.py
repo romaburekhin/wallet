@@ -17,6 +17,7 @@ from app.schemas.enums import AssetClass, PriceSource, SnapshotStatus
 from app.schemas.institution import InstitutionRename, InstitutionRenameResult
 from app.schemas.instrument import InstrumentCreate, InstrumentUpdate
 from app.schemas.position import PositionCreate, PositionUpdate
+from app.services.bond_dates import drop_foreign_dates
 from app.services.errors import Conflict, NotFound, ValidationFailed
 from app.services.revalue import revalue_draft_rows
 
@@ -70,8 +71,11 @@ def list_instruments(session: Session, asset_class: AssetClass | None) -> list[I
     return list(session.scalars(query))
 
 
-def get_instrument(session: Session, instrument_id: int) -> Instrument:
-    instrument = session.get(Instrument, instrument_id)
+_DATE_FIELDS = ("maturity_date", "put_date", "call_date")
+
+
+def get_instrument(session: Session, instrument_id: int, *, lock: bool = False) -> Instrument:
+    instrument = session.get(Instrument, instrument_id, with_for_update=lock or None)
     if instrument is None:
         raise NotFound(f"Instrument {instrument_id} not found")
     return instrument
@@ -106,21 +110,31 @@ def update_instrument(
 ) -> Instrument:
     """Partial update. A currency change carries over to every position on the instrument
     and to their rows in the open check-in draft; all of it commits or none of it does."""
-    instrument = get_instrument(session, instrument_id)
+    # Locked: a price refresh may be writing this instrument's bond dates. A plain FOR UPDATE,
+    # as columns of unique constraints may change: upgrading a weaker lock later can deadlock
+    # with a refresh that holds KEY SHARE (its quote cache insert). Taken before anything else.
+    instrument = get_instrument(session, instrument_id, lock=True)
     changes = payload.model_dump(exclude_unset=True)
     if "external_id" in changes:
         changes["external_id"] = (changes["external_id"] or "").strip() or None
-    for field in ("name", "ticker", "ccy", "price_source"):
+    for field in ("name", "ticker", "ccy", "price_source", "dates_manual"):
         if field in changes and changes[field] is None:
             raise ValidationFailed(f"{field} cannot be null")
     if "ccy" in changes:
         _require_currency(session, changes["ccy"])
+    sent_dates = [field for field in _DATE_FIELDS if field in changes]
+    if instrument.asset_class != AssetClass.BOND and any(changes[f] for f in sent_dates):
+        raise ValidationFailed("Only bonds have maturity, put and call dates")
+    if sent_dates:
+        changes.setdefault("dates_manual", True)
     old_ccy = instrument.ccy
     old_key = (instrument.price_source, instrument.external_id)
     try:
         for field, value in changes.items():
             setattr(instrument, field, value)
         _require_external_id(instrument.price_source, instrument.external_id)
+        if not sent_dates:
+            drop_foreign_dates(instrument, *old_key)
         if (instrument.price_source, instrument.external_id) != old_key or (
             instrument.ccy != old_ccy
         ):

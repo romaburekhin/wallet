@@ -28,6 +28,11 @@ class Instrument(Base):
         CheckConstraint(
             "asset_class IN ('share', 'bond', 'fund', 'crypto')", name="security_asset_class"
         ),
+        CheckConstraint(
+            "asset_class = 'bond' OR"
+            " (maturity_date IS NULL AND put_date IS NULL AND call_date IS NULL)",
+            name="bond_dates_only_on_bonds",
+        ),
         UniqueConstraint("ticker", "ccy", name="uq_instruments_ticker_ccy"),
         # NULL external_id values never collide (Postgres treats NULLs as distinct).
         UniqueConstraint(
@@ -46,6 +51,11 @@ class Instrument(Base):
         price_source_enum(), server_default=text("'manual'")
     )
     external_id: Mapped[str | None] = mapped_column(String)
+    maturity_date: Mapped[dt.date | None] = mapped_column(Date)
+    put_date: Mapped[dt.date | None] = mapped_column(Date)
+    call_date: Mapped[dt.date | None] = mapped_column(Date)
+    dates_manual: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    """True once a date was typed by hand: a price refresh then leaves all three alone."""
 
 
 class InstrumentPrice(Base):
