@@ -21,6 +21,16 @@ class PriceSource(StrEnum):
     MANUAL = "manual"
 
 
+class BondDateKind(StrEnum):
+    """What happens to a bond on its next key date."""
+
+    MATURITY = "maturity"
+    PUT = "put"
+    """The holder may sell the bond back to the issuer."""
+    CALL = "call"
+    """The issuer may redeem the bond early."""
+
+
 class PriceOrigin(StrEnum):
     """Where a check-in row's price came from (phase 5)."""
 

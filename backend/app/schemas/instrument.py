@@ -1,7 +1,9 @@
+import datetime as dt
+
 from pydantic import BaseModel, ConfigDict
 
 from app.schemas.common import CurrencyCode, Money
-from app.schemas.enums import AssetClass, PriceSource
+from app.schemas.enums import AssetClass, BondDateKind, PriceSource
 
 
 class InstrumentBase(BaseModel):
@@ -23,6 +25,20 @@ class InstrumentRead(InstrumentBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    maturity_date: dt.date | None = None
+    """Bonds only, like every date below. Null when unknown or perpetual."""
+    put_date: dt.date | None = None
+    """The nearest date the holder may sell the bond back to the issuer."""
+    call_date: dt.date | None = None
+    """The nearest date the issuer may redeem the bond early."""
+    dates_manual: bool = False
+    """True once a date was typed by hand: a price refresh then leaves all three dates alone.
+    False: a MOEX-priced bond takes them from MOEX on every price refresh."""
+    next_date: dt.date | None = None
+    """Computed on read: the earliest of the three dates that is today or later (Moscow time).
+    When none is, a past maturity_date (the bond is redeemed); else null."""
+    next_date_kind: BondDateKind | None = None
+    """What `next_date` is; null with it. On equal dates maturity wins, then put."""
 
 
 class InstrumentUpdate(BaseModel):
@@ -30,6 +46,10 @@ class InstrumentUpdate(BaseModel):
 
     Changing `ccy` also changes the currency of every position on this instrument from now
     on (past snapshot items keep theirs) and of their rows in the open check-in draft.
+
+    Sending any of the three bond dates (null clears it) sets `dates_manual`, unless the same
+    request sends `dates_manual` itself. `dates_manual: false` hands the dates back to the next
+    price refresh. 422 for a non-null date on an instrument that is not a bond.
     """
 
     name: str | None = None
@@ -39,6 +59,11 @@ class InstrumentUpdate(BaseModel):
     face_value: Money | None = None
     price_source: PriceSource | None = None
     external_id: str | None = None
+    maturity_date: dt.date | None = None
+    put_date: dt.date | None = None
+    call_date: dt.date | None = None
+    dates_manual: bool | None = None
+    """Omit to leave it to the rule above; an explicit null is rejected."""
 
 
 class PriceSourceSuggestionRequest(BaseModel):

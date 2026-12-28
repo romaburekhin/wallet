@@ -2050,6 +2050,16 @@
         ],
         "title": "AssetClassTotal"
       },
+      "BondDateKind": {
+        "type": "string",
+        "enum": [
+          "maturity",
+          "put",
+          "call"
+        ],
+        "title": "BondDateKind",
+        "description": "What happens to a bond on its next key date."
+      },
       "CurrencyRead": {
         "properties": {
           "code": {
@@ -2462,6 +2472,69 @@
           "id": {
             "type": "integer",
             "title": "Id"
+          },
+          "maturity_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maturity Date"
+          },
+          "put_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Put Date"
+          },
+          "call_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Date"
+          },
+          "dates_manual": {
+            "type": "boolean",
+            "title": "Dates Manual",
+            "default": false
+          },
+          "next_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Date"
+          },
+          "next_date_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BondDateKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2557,11 +2630,58 @@
               }
             ],
             "title": "External Id"
+          },
+          "maturity_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maturity Date"
+          },
+          "put_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Put Date"
+          },
+          "call_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Date"
+          },
+          "dates_manual": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dates Manual"
           }
         },
         "type": "object",
         "title": "InstrumentUpdate",
-        "description": "Partial update: only fields that are sent are changed.\n\nChanging `ccy` also changes the currency of every position on this instrument from now\non (past snapshot items keep theirs) and of their rows in the open check-in draft."
+        "description": "Partial update: only fields that are sent are changed.\n\nChanging `ccy` also changes the currency of every position on this instrument from now\non (past snapshot items keep theirs) and of their rows in the open check-in draft.\n\nSending any of the three bond dates (null clears it) sets `dates_manual`, unless the same\nrequest sends `dates_manual` itself. `dates_manual: false` hands the dates back to the next\nprice refresh. 422 for a non-null date on an instrument that is not a bond."
       },
       "InterestEntryRead": {
         "properties": {

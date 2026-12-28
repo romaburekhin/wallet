@@ -157,6 +157,12 @@ Spec: `docs/superpowers/specs/2026-11-29-interest-entries-design.md`.
 
 - One instrument may be held on several positions (the same bond on two accounts): link a position to an existing instrument with `PATCH /api/positions/{id}` `{instrument_id}`.
 
+**Bond dates** (2026-12-28)
+
+- `InstrumentRead` gains `maturity_date`, `put_date`, `call_date`, `dates_manual` and the computed `next_date` + `next_date_kind` (`maturity` / `put` / `call`): the earliest date not yet passed, or a past maturity for a redeemed bond.
+- `POST /api/snapshots/{id}/prices/refresh` also updates the dates of every MOEX-priced bond among the rows it covers, including rows with a hand-typed price, unless `dates_manual`. A bond MOEX no longer returns keeps its stored dates; a failure to get dates never fails the refresh or a row.
+- `PATCH /api/instruments/{id}` with any date sets `dates_manual`; `dates_manual: false` returns the bond to MOEX dates.
+
 ## Phase 7, demo data (in openapi.json now)
 
 Spec: `docs/superpowers/specs/2026-12-07-public-release-design.md`.

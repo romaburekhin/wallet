@@ -779,6 +779,12 @@ export interface components {
             /** Value Base */
             value_base: string;
         };
+        /**
+         * BondDateKind
+         * @description What happens to a bond on its next key date.
+         * @enum {string}
+         */
+        BondDateKind: "maturity" | "put" | "call";
         /** CurrencyRead */
         CurrencyRead: {
             /** Code */
@@ -934,6 +940,20 @@ export interface components {
             external_id?: string | null;
             /** Id */
             id: number;
+            /** Maturity Date */
+            maturity_date?: string | null;
+            /** Put Date */
+            put_date?: string | null;
+            /** Call Date */
+            call_date?: string | null;
+            /**
+             * Dates Manual
+             * @default false
+             */
+            dates_manual: boolean;
+            /** Next Date */
+            next_date?: string | null;
+            next_date_kind?: components["schemas"]["BondDateKind"] | null;
         };
         /**
          * InstrumentUpdate
@@ -941,6 +961,10 @@ export interface components {
          *
          *     Changing `ccy` also changes the currency of every position on this instrument from now
          *     on (past snapshot items keep theirs) and of their rows in the open check-in draft.
+         *
+         *     Sending any of the three bond dates (null clears it) sets `dates_manual`, unless the same
+         *     request sends `dates_manual` itself. `dates_manual: false` hands the dates back to the next
+         *     price refresh. 422 for a non-null date on an instrument that is not a bond.
          */
         InstrumentUpdate: {
             /** Name */
@@ -956,6 +980,14 @@ export interface components {
             price_source?: components["schemas"]["PriceSource"] | null;
             /** External Id */
             external_id?: string | null;
+            /** Maturity Date */
+            maturity_date?: string | null;
+            /** Put Date */
+            put_date?: string | null;
+            /** Call Date */
+            call_date?: string | null;
+            /** Dates Manual */
+            dates_manual?: boolean | null;
         };
         /** InterestEntryRead */
         InterestEntryRead: {

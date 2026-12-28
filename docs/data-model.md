@@ -76,6 +76,8 @@ Conventions: money, quantities, prices and rates are `NUMERIC` (`Decimal` in Pyt
 | face_value | numeric(20,4) null | bond face value |
 | price_source | price_source | default `manual` |
 | external_id | text null | MOEX SECID, CoinGecko id (`bitcoin`) |
+| maturity_date, put_date, call_date | date null | bonds only (check); the nearest put / call, from MOEX or typed by hand |
+| dates_manual | boolean | default false; true = a price refresh leaves the dates alone |
 
 Unique: `(ticker, ccy)`; `(price_source, external_id)` when external_id is not null.
 
