@@ -2681,7 +2681,7 @@
         },
         "type": "object",
         "title": "InstrumentUpdate",
-        "description": "Partial update: only fields that are sent are changed.\n\nChanging `ccy` also changes the currency of every position on this instrument from now\non (past snapshot items keep theirs) and of their rows in the open check-in draft.\n\nSending any of the three bond dates (null clears it) sets `dates_manual`, unless the same\nrequest sends `dates_manual` itself. `dates_manual: false` hands the dates back to the next\nprice refresh. 422 for a non-null date on an instrument that is not a bond."
+        "description": "Partial update: only fields that are sent are changed.\n\nChanging `ccy` also changes the currency of every position on this instrument from now\non (past snapshot items keep theirs) and of their rows in the open check-in draft.\n\nSending any of the three bond dates (null clears it) sets `dates_manual`, unless the same\nrequest sends `dates_manual` itself. `dates_manual: false` hands the dates back to the next\nprice refresh. 422 for a non-null date on an instrument that is not a bond.\nPointing a bond at another security clears dates that were not typed by hand; switching\nit to a manual price keeps them."
       },
       "InterestEntryRead": {
         "properties": {

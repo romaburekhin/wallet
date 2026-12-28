@@ -50,6 +50,8 @@ class InstrumentUpdate(BaseModel):
     Sending any of the three bond dates (null clears it) sets `dates_manual`, unless the same
     request sends `dates_manual` itself. `dates_manual: false` hands the dates back to the next
     price refresh. 422 for a non-null date on an instrument that is not a bond.
+    Pointing a bond at another security clears dates that were not typed by hand; switching
+    it to a manual price keeps them.
     """
 
     name: str | None = None

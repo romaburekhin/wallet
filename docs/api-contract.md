@@ -162,6 +162,7 @@ Spec: `docs/superpowers/specs/2026-11-29-interest-entries-design.md`.
 - `InstrumentRead` gains `maturity_date`, `put_date`, `call_date`, `dates_manual` and the computed `next_date` + `next_date_kind` (`maturity` / `put` / `call`): the earliest date not yet passed, or a past maturity for a redeemed bond.
 - `POST /api/snapshots/{id}/prices/refresh` also updates the dates of every MOEX-priced bond among the rows it covers, including rows with a hand-typed price, unless `dates_manual`. A bond MOEX no longer returns keeps its stored dates; a failure to get dates never fails the refresh or a row.
 - `PATCH /api/instruments/{id}` with any date sets `dates_manual`; `dates_manual: false` returns the bond to MOEX dates.
+- MOEX dates are cleared when a PATCH points the bond at another security (a different external id or another automatic source); switching it to a manual price keeps them.
 
 ## Phase 7, demo data (in openapi.json now)
 
