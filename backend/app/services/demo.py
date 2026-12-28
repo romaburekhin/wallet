@@ -77,16 +77,29 @@ class _InstrumentSpec:
     name: str
     ccy: str
     face_value: Decimal | None = None
+    maturity_date: dt.date | None = None
+    put_date: dt.date | None = None
 
 
 _INSTRUMENTS: dict[str, _InstrumentSpec] = {
     "bank": _InstrumentSpec(AssetClass.SHARE, "DLBK", "Large Bank", "RUB"),
     "search": _InstrumentSpec(AssetClass.SHARE, "DSRC", "Search Corp", "RUB"),
     "gov": _InstrumentSpec(
-        AssetClass.BOND, "DGOV38", "Government bond 2038", "RUB", Decimal("1000")
+        AssetClass.BOND,
+        "DGOV38",
+        "Government bond 2038",
+        "RUB",
+        Decimal("1000"),
+        maturity_date=dt.date(2038, 5, 19),
+        put_date=dt.date(2031, 5, 21),  # earlier than maturity: the demo shows the marker
     ),
     "euro": _InstrumentSpec(
-        AssetClass.BOND, "DEUR27", "Corporate eurobond 2027", "USD", Decimal("100")
+        AssetClass.BOND,
+        "DEUR27",
+        "Corporate eurobond 2027",
+        "USD",
+        Decimal("100"),
+        maturity_date=dt.date(2027, 12, 15),
     ),
     "index": _InstrumentSpec(AssetClass.FUND, "DIDX", "Index fund", "RUB"),
     "coin": _InstrumentSpec(AssetClass.CRYPTO, "DGC", "Digital coin", "USD"),
@@ -392,6 +405,9 @@ def _write_market(session: Session) -> dict[str, Position]:
             ccy=instrument_spec.ccy,
             face_value=instrument_spec.face_value,
             price_source=PriceSource.MANUAL,
+            maturity_date=instrument_spec.maturity_date,
+            put_date=instrument_spec.put_date,
+            dates_manual=instrument_spec.asset_class == AssetClass.BOND,
         )
     session.add_all(instruments.values())
     session.flush()

@@ -1,6 +1,6 @@
 """MOEX ISS prices for Russian shares, funds and bonds (https://iss.moex.com/iss, no key).
 
-Four kinds of requests, all returning JSON blocks of `{"columns": [...], "data": [[...]]}`:
+Five kinds of requests, all returning JSON blocks of `{"columns": [...], "data": [[...]]}`:
 
 - `/securities/{secid}.json` (`boards` block): where the instrument trades. Only boards of the
   `stock` engine on the `shares` and `bonds` markets count; repo, central-counterparty, odd-lot
@@ -20,6 +20,9 @@ Four kinds of requests, all returning JSON blocks of `{"columns": [...], "data":
 - `/engines/stock/markets/{market}/boards/{board}/securities/{secid}.json` (`securities` block):
   `FACEVALUE`, `FACEUNIT`, `CURRENCYID`; for a live quote, and for a bond with no trade in the
   window (to read its current `FACEVALUE`).
+- `/engines/stock/markets/bonds/securities.json?securities=A,B` (`securities` block): maturity,
+  call and put option dates of many bonds at once, one row per board. A perpetual bond has
+  MATDATE "0000-00-00"; a redeemed one is not returned.
 
 Bonds are quoted in percent of face value: price per bond = close % x FACEVALUE / 100. The face
 value and its currency (`FACEUNIT`) come from the same history row, so an amortizing bond is priced
@@ -30,6 +33,7 @@ All numbers are parsed with `parse_float=Decimal`; nothing passes through float.
 
 import datetime as dt
 import json
+import logging
 import ssl
 import threading
 from collections.abc import Callable, Sequence
@@ -47,12 +51,15 @@ import httpx
 from app.providers.cbr import moscow_today
 from app.providers.prices import (
     WINDOW_DAYS,
+    BondDates,
     PriceError,
     PriceProviderUnavailable,
     PriceRequest,
     Quote,
 )
 from app.schemas.enums import AssetClass, PriceSource
+
+logger = logging.getLogger(__name__)
 
 BASE_URL = "https://iss.moex.com/iss"
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
@@ -70,6 +77,9 @@ _SECURITIES_PARAMS = {
     "securities.columns": "SECID,FACEVALUE,FACEUNIT,CURRENCYID",
     "iss.meta": "off",
 }
+_DATE_COLUMNS = ("SECID", "BOARDID", "MATDATE", "CALLOPTIONDATE", "PUTOPTIONDATE")
+_DATES_CHUNK = 10
+"""Ids per bond-dates request: ISS may cap the list."""
 _ZERO = Decimal(0)
 _HUNDRED = Decimal(100)
 _RUSSIAN_ROOT_CA = Path(__file__).with_name("certs") / "russian_trusted_root_ca.pem"
@@ -310,6 +320,33 @@ def _candidate_boards(
     return primary[:1] or pool[:1]
 
 
+def _date(value: Any) -> dt.date | None:
+    """An ISS date, or None for null, "0000-00-00" and anything malformed."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return dt.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def parse_bond_dates(payload: dict[str, Any]) -> dict[str, BondDates] | None:
+    """Dates by upper-cased SECID, from the main board's row when there are several boards.
+    None when the answer lacks a column: unknown is not the same as "no date"."""
+    block = payload.get("securities")
+    if not isinstance(block, dict) or not set(_DATE_COLUMNS) <= set(block.get("columns") or []):
+        return None
+    rows = sorted(_rows(payload, "securities"), key=lambda row: row.get("BOARDID") in _MAIN_BOARDS)
+    return {  # a main-board row comes last, so it wins
+        str(row.get("SECID")).upper(): BondDates(
+            maturity=_date(row.get("MATDATE")),
+            put=_date(row.get("PUTOPTIONDATE")),
+            call=_date(row.get("CALLOPTIONDATE")),
+        )
+        for row in rows
+    }
+
+
 @dataclass(frozen=True)
 class MoexSecurity:
     """What MOEX says an instrument is: used once, by the price-source mapping script."""
@@ -452,6 +489,39 @@ class MoexProvider:
             else outcome
             for item, outcome in zip(requests, outcomes, strict=True)
         }
+
+    def fetch_bond_dates(self, secids: Sequence[str]) -> dict[str, BondDates]:
+        """Dates of the bonds MOEX returns, keyed by the requested SECID, `_DATES_CHUNK` ids per
+        request. A chunk that fails is logged and left out; the others still answer."""
+        wanted = sorted({secid for secid in secids if secid and "," not in secid})
+        chunks = [wanted[i : i + _DATES_CHUNK] for i in range(0, len(wanted), _DATES_CHUNK)]
+        if not chunks:
+            return {}
+        found: dict[str, BondDates] = {}
+        with ThreadPoolExecutor(max_workers=min(self._max_workers, len(chunks))) as pool:
+            for answer in pool.map(self._bond_dates_chunk, chunks):
+                found |= answer
+        return found
+
+    def _bond_dates_chunk(self, secids: Sequence[str]) -> dict[str, BondDates]:
+        try:
+            payload = self._get(
+                "/engines/stock/markets/bonds/securities.json",
+                {
+                    "securities": ",".join(secids),
+                    "iss.only": "securities",
+                    "iss.meta": "off",
+                    "securities.columns": ",".join(_DATE_COLUMNS),
+                },
+            )
+        except (PriceProviderUnavailable, _InstrumentError) as error:
+            logger.warning("Could not fetch bond dates: %s", error)
+            return {}
+        dates = parse_bond_dates(payload)
+        if dates is None:
+            logger.warning("Could not fetch bond dates: the MOEX answer has an unexpected shape")
+            return {}
+        return {secid: dates[secid.upper()] for secid in secids if secid.upper() in dates}
 
     def _fetch_one(
         self,

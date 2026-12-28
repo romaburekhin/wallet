@@ -12,7 +12,7 @@ from app.schemas.instrument import (
     PriceSourceSuggestion,
     PriceSourceSuggestionRequest,
 )
-from app.services import catalog, price_mapping
+from app.services import bond_dates, catalog, price_mapping
 
 router = APIRouter(prefix="/instruments", tags=["instruments"])
 
@@ -24,13 +24,13 @@ def list_instruments(
     session: SessionDep, asset_class: AssetClass | None = None
 ) -> list[InstrumentRead]:
     return [
-        InstrumentRead.model_validate(row) for row in catalog.list_instruments(session, asset_class)
+        bond_dates.instrument_read(row) for row in catalog.list_instruments(session, asset_class)
     ]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_instrument(session: SessionDep, payload: InstrumentCreate) -> InstrumentRead:
-    return InstrumentRead.model_validate(catalog.create_instrument(session, payload))
+    return bond_dates.instrument_read(catalog.create_instrument(session, payload))
 
 
 @router.post("/price-source-suggestion")
@@ -44,7 +44,7 @@ def suggest_price_source(
 
 @router.get("/{instrument_id}")
 def get_instrument(session: SessionDep, instrument_id: InstrumentId) -> InstrumentRead:
-    return InstrumentRead.model_validate(catalog.get_instrument(session, instrument_id))
+    return bond_dates.instrument_read(catalog.get_instrument(session, instrument_id))
 
 
 @router.patch("/{instrument_id}")
@@ -53,4 +53,4 @@ def update_instrument(
 ) -> InstrumentRead:
     """Edit name, ticker/ISIN, currency, price source. 409 on a duplicate (ticker, ccy) or
     (price_source, external_id). See InstrumentUpdate for what a currency change does."""
-    return InstrumentRead.model_validate(catalog.update_instrument(session, instrument_id, payload))
+    return bond_dates.instrument_read(catalog.update_instrument(session, instrument_id, payload))

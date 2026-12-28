@@ -25,6 +25,7 @@ from app.db import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.providers.cbr import CbrUnavailable, RateQuote  # noqa: E402
 from app.providers.prices import (  # noqa: E402
+    BondDates,
     PriceError,
     PriceProviderUnavailable,
     PriceRequest,
@@ -124,6 +125,16 @@ class FakePriceProvider:
         self.quotes: dict[str, Quote | PriceError] = {}
         self.error: Exception | None = None
         self.calls: list[tuple[dt.date, list[PriceRequest]]] = []
+        # Bond dates by external_id; an id that is absent is "not returned".
+        self.bond_dates: dict[str, BondDates] = {}
+        self.bond_dates_error: Exception | None = None
+        self.bond_dates_calls: list[list[str]] = []
+
+    def fetch_bond_dates(self, secids: Sequence[str]) -> dict[str, BondDates]:
+        self.bond_dates_calls.append(sorted(secids))
+        if self.bond_dates_error is not None:
+            raise self.bond_dates_error
+        return {secid: self.bond_dates[secid] for secid in secids if secid in self.bond_dates}
 
     def fetch(
         self, requests: Sequence[PriceRequest], date: dt.date

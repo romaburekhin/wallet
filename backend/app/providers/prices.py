@@ -9,7 +9,7 @@ import datetime as dt
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from app.schemas.enums import AssetClass, PriceSource
 
@@ -41,6 +41,23 @@ class Quote:
     """Bonds: MOEX's current face value per bond (shrinks for amortizing bonds)."""
     at_face_value: bool = False
     """True when a MOEX bond had no trade in the window and `price` is its face value."""
+
+
+@dataclass(frozen=True)
+class BondDates:
+    """A bond's key dates as the source states them now; None = none or unknown."""
+
+    maturity: dt.date | None
+    put: dt.date | None
+    call: dt.date | None
+
+
+@runtime_checkable
+class BondDateProvider(Protocol):
+    def fetch_bond_dates(self, secids: Sequence[str]) -> dict[str, BondDates]:
+        """Keyed by the requested id. A bond the source does not return, or could not be asked
+        about, has no entry."""
+        ...
 
 
 @dataclass(frozen=True)
