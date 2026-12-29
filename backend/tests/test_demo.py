@@ -402,3 +402,12 @@ def test_demo_bonds_have_dates_and_one_shows_an_earlier_put(session: Session) ->
     assert bonds["DGOV38"]["put_date"] < bonds["DGOV38"]["maturity_date"]
     assert bonds["DGOV38"]["next_date_kind"] == "put"
     assert bonds["DEUR27"]["next_date_kind"] == "maturity"
+
+
+@pytest.mark.parametrize("today", [TODAY, dt.date(2031, 7, 1)])
+def test_demo_yuan_deposit_matures_in_the_future(session: Session, today: dt.date) -> None:
+    assert _seed(session, today) is True
+    dates = {p["name"]: p["maturity_date"] for p in _get("/api/positions")}
+    matures = dates.pop("Yuan deposit")
+    assert dt.date.fromisoformat(matures) > today
+    assert set(dates.values()) == {None}  # the savings account is open-ended

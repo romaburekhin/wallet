@@ -1,9 +1,10 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
@@ -26,6 +27,10 @@ class Position(Base):
             "(asset_class IN ('share', 'bond', 'fund', 'crypto')) = (instrument_id IS NOT NULL)",
             name="instrument_iff_security",
         ),
+        CheckConstraint(
+            "asset_class = 'deposit' OR maturity_date IS NULL",
+            name="maturity_date_only_on_deposits",
+        ),
         UniqueConstraint(
             "name",
             "institution",
@@ -45,4 +50,5 @@ class Position(Base):
     in_invest_portfolio: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     comment: Mapped[str | None] = mapped_column(String)
+    maturity_date: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
