@@ -114,6 +114,10 @@ function findSnapshot(id: number): Detail {
   if (!s) throw notFound('Snapshot')
   return s
 }
+function checkMaturity(date: string | null | undefined, cls: S['AssetClass']) {
+  if (date != null && cls !== 'deposit') throw invalid('Only a deposit has a maturity date')
+}
+
 function findPosition(id: number): S['PositionRead'] {
   const p = state.positions.find((x) => x.id === id)
   if (!p) throw notFound('Position')
@@ -436,6 +440,7 @@ export const mockApi = {
         (p.institution ?? '').toLowerCase() === (body.institution ?? '').toLowerCase(),
     )
     if (same) throw conflict(`A position named "${body.name}" in ${body.ccy} already exists at this institution`)
+    checkMaturity(body.maturity_date, body.asset_class)
     // Server default when the flag is omitted or null: all bonds, plus deposits and shares in RUB.
     const defaultFlag = body.asset_class === 'bond' || ((body.asset_class === 'deposit' || body.asset_class === 'share') && body.ccy === 'RUB')
     const created: S['PositionRead'] = {
@@ -448,6 +453,7 @@ export const mockApi = {
       counterparty: body.counterparty ?? null,
       in_invest_portfolio: body.in_invest_portfolio ?? defaultFlag,
       comment: body.comment ?? null,
+      maturity_date: body.maturity_date ?? null,
       is_active: true,
       created_at: new Date().toISOString(),
     }
@@ -458,6 +464,7 @@ export const mockApi = {
     await delay()
     const p = findPosition(id)
     // Validate everything first: a rejected request changes nothing.
+    checkMaturity(body.maturity_date, body.asset_class ?? p.asset_class)
     if (body.name != null) {
       const name = body.name
       if (state.positions.some((o) => o.id !== id && o.name.toLowerCase() === name.toLowerCase() && o.ccy === p.ccy && (o.institution ?? '') === ((body.institution !== undefined ? body.institution : p.institution) ?? ''))) {
@@ -516,6 +523,9 @@ export const mockApi = {
     }
     if (body.is_active != null) p.is_active = body.is_active
     if (body.comment !== undefined) p.comment = body.comment
+    if (body.maturity_date !== undefined) p.maturity_date = body.maturity_date
+    // Like the server: only a deposit keeps a maturity date.
+    if (p.asset_class !== 'deposit') p.maturity_date = null
     return { ...p }
   },
   /** Like the server: trimmed exact match, merging onto an existing bank is allowed, nothing is written on a collision. */

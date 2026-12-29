@@ -76,7 +76,7 @@ describe('BalancesGrid sections per asset class', () => {
     const money = ['Currency', 'Balance', 'Last week', 'Change', 'In RUB', 'Invest']
     const qtyPrice = ['Currency', 'Quantity', 'Price', 'Value', 'Change', 'In RUB', 'Invest']
     expect(headersOf('Bank accounts')).toEqual(['Name', 'Bank', ...money])
-    expect(headersOf('Deposits')).toEqual(['Name', 'Bank', ...money])
+    expect(headersOf('Deposits')).toEqual(['Name', 'Matures', 'Bank', ...money])
     expect(headersOf('Cash')).toEqual(['Name', ...money])
     expect(headersOf('Receivables')).toEqual(['Name', 'Counterparty', ...money])
     expect(headersOf('Liabilities')).toEqual(['Name', 'Counterparty', ...money])

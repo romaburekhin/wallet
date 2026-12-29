@@ -11,7 +11,7 @@ import { compareDecimal, decimalAbs, formatMoney, formatNumber, formatPercent, i
 import { priceSourceUrl } from '@/lib/priceSource'
 import { groupedDecimal } from '@/lib/groupedInput'
 import { LARGE_CHANGE_ROW, cn } from '@/lib/utils'
-import { BondDateCell } from './BondDateCell'
+import { BondDateCell, DepositDateCell } from './BondDateCell'
 import { COL, type CellField, cellKey } from './cells'
 import { EditableText } from './EditableText'
 import { isNavKey, nextCell, type Cell } from './gridNav'
@@ -103,7 +103,8 @@ const COLUMN_WIDTH: Record<ColumnId, string> = {
 
 /**
  * The bond table has one column more (Matures), so it has its own widths: 56rem (896 px, what two classic scrollbars
- * leave at 1280 px), the mixed set with a reclassified balance row too. Other classes keep the widths above.
+ * leave at 1280 px), the mixed set with a reclassified balance row too. A mixed deposit section (Matures on top of the
+ * widest set) uses them as well. Everything else keeps the widths above: the plain deposit set fits with them.
  */
 const BOND_WIDTH: Partial<Record<ColumnId, string>> = {
   ticker: 'w-18',
@@ -129,7 +130,7 @@ const SORTABLE: ColumnId[] = ['name', 'counterparty', 'ticker', 'matures', 'bank
  */
 const CLASS_COLUMNS: Record<AssetClass, ColumnId[]> = {
   bank_cash: ['name', 'bank', 'ccy', 'balance', 'last', 'change', 'rub'],
-  deposit: ['name', 'bank', 'ccy', 'balance', 'last', 'change', 'rub'],
+  deposit: ['name', 'matures', 'bank', 'ccy', 'balance', 'last', 'change', 'rub'],
   cash: ['name', 'ccy', 'balance', 'last', 'change', 'rub'],
   receivable: ['name', 'counterparty', 'ccy', 'balance', 'last', 'change', 'rub'],
   liability: ['name', 'counterparty', 'ccy', 'balance', 'last', 'change', 'rub'],
@@ -403,7 +404,7 @@ export function BalancesGrid(props: BalancesGridProps) {
       name: sortName(i),
       counterparty: p?.counterparty ?? '',
       ticker: ins?.ticker ?? '',
-      matures: ins?.next_date ?? null,
+      matures: (i.asset_class === 'deposit' ? p?.maturity_date : ins?.next_date) ?? null,
       bank: NO_BANK_CLASSES.includes(i.asset_class) ? '' : (p?.institution ?? ''),
       ccy: i.ccy,
       balance: priced ? null : i.value_ccy,
@@ -428,13 +429,14 @@ export function BalancesGrid(props: BalancesGridProps) {
         const mixed = rows.some((r) => isPriced(r) !== PRICED_CLASSES.includes(cls))
         const base = mixed ? MIXED_COLUMNS : CLASS_COLUMNS[cls]
         // The mixed set has no Ticker: Matures goes where it would follow it, before Bank.
-        const withDates = mixed && cls === 'bond' ? base.flatMap((c): ColumnId[] => (c === 'bank' ? ['matures', c] : [c])) : base
+        const withDates = mixed && (cls === 'bond' || cls === 'deposit') ? base.flatMap((c): ColumnId[] => (c === 'bank' ? ['matures', c] : [c])) : base
         const columns: ColumnId[] = [...withDates, 'invest', 'edit', 'remove']
         const active = columns.includes(sort.key) ? sort : DEFAULT_SORT
         const keyed = new Map(rows.map((r) => [r, sortRowOf(r)]))
         const held = (r: Item) => frozen?.get(r.id) ?? Number.MAX_SAFE_INTEGER
         rows.sort((a, b) => held(a) - held(b) || compareRows(keyed.get(a)!, keyed.get(b)!, active))
-        return { cls, rows, columns, sort: active }
+        const tight = cls === 'bond' || (mixed && cls === 'deposit')
+        return { cls, rows, columns, tight, sort: active }
       }).filter((g) => g.rows.length),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [items, previous, meta?.positions, meta?.instruments, sort, frozen],
@@ -524,7 +526,7 @@ export function BalancesGrid(props: BalancesGridProps) {
             <table className={cn('w-full table-fixed border-separate border-spacing-0', TABLE_TEXT)} aria-label={`${ASSET_CLASS_LABEL[g.cls]} balances`}>
               <colgroup>
                 {columns.map((c) => (
-                  <col key={c} className={(g.cls === 'bond' && BOND_WIDTH[c]) || COLUMN_WIDTH[c]} />
+                  <col key={c} className={(g.tight && BOND_WIDTH[c]) || COLUMN_WIDTH[c]} />
                 ))}
               </colgroup>
               <thead>
@@ -667,7 +669,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                       ) : (
                         NONE
                       ),
-                    matures: () => <BondDateCell bond={instrument} />,
+                    matures: () => (item.asset_class === 'deposit' ? <DepositDateCell date={position?.maturity_date} /> : <BondDateCell bond={instrument} />),
                     bank: () =>
                       meta && position && !NO_BANK_CLASSES.includes(item.asset_class) ? (
                         <BankSelect

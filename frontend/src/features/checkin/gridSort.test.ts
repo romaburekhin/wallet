@@ -90,6 +90,14 @@ describe('compareRows', () => {
     expect(compareRows(has, none, { key: 'change', dir: 'desc' })).toBeLessThan(0)
   })
 
+  it('compares maturity dates, rows without one last', () => {
+    const near = row(1, { matures: '2027-01-05' })
+    const far = row(2, { matures: '2028-06-15' })
+    const none = row(3, { matures: null })
+    expect([none, far, near].sort((x, y) => compareRows(x, y, { key: 'matures', dir: 'asc' })).map((r) => r.id)).toEqual([1, 2, 3])
+    expect([none, near, far].sort((x, y) => compareRows(x, y, { key: 'matures', dir: 'desc' })).map((r) => r.id)).toEqual([2, 1, 3])
+  })
+
   it('breaks ties by bank then name', () => {
     const a = row(1, { bank: 'B', name: 'Zed', ccy: 'USD' })
     const b = row(2, { bank: 'A', name: 'Yan', ccy: 'USD' })

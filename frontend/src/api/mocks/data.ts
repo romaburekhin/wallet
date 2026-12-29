@@ -47,6 +47,7 @@ function pos(
     counterparty: null,
     in_invest_portfolio: false,
     comment: null,
+    maturity_date: null,
     is_active: true,
     created_at: CREATED,
     ...extra,
@@ -55,7 +56,7 @@ function pos(
 
 export const MOCK_POSITIONS: S['PositionRead'][] = [
   pos(1, 'Debit card', 'bank_cash', 'RUB', { institution: 'Everyday Bank' }),
-  pos(2, 'Savings account', 'deposit', 'RUB', { institution: 'Large Bank' }),
+  pos(2, 'Savings account', 'deposit', 'RUB', { institution: 'Large Bank', maturity_date: '2027-06-15' }),
   pos(3, 'Cash dollars', 'cash', 'USD'),
   pos(4, 'Euro account', 'bank_cash', 'EUR', { institution: 'Wise' }),
   pos(5, 'Alipay', 'bank_cash', 'CNY', { institution: 'Alipay' }),

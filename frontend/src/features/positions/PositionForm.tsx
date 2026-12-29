@@ -46,8 +46,9 @@ const DATE_FIELDS: { key: DateKey; name: string }[] = [
   { key: 'call_date', name: 'Call option' },
 ]
 
-/** Chrome takes a typed two-digit year as 0027: a date before this is a typo, not a bond date. */
-const EARLIEST_BOND_DATE = '1990-01-01'
+/** Chrome takes a typed two-digit year as 0027: a bond or deposit date before this is a typo. */
+const EARLIEST_DATE = '1990-01-01'
+const earlyDateError = (name: string) => `${name}: the date is before 1990. Type the year with four digits.`
 
 /** "Use MOEX dates" counts only while the form's price source is MOEX. */
 const wantsMoexDates = (edits: InstrumentEdits | null, source: PriceSource) => Boolean(edits?.useMoexDates) && source === 'moex'
@@ -125,6 +126,8 @@ interface FormState {
   institution: string
   counterparty: string
   comment: string
+  /** Deposits only. */
+  maturityDate: string
   instrument: string // '' | instrument id | NEW_INSTRUMENT
   inInvest: boolean
   inInvestTouched: boolean
@@ -148,6 +151,7 @@ function initial(p: Position | undefined, defaultClass: AssetClass = 'bank_cash'
     institution: p?.institution ?? '',
     counterparty: p?.counterparty ?? '',
     comment: p?.comment ?? '',
+    maturityDate: p?.maturity_date ?? '',
     instrument: p?.instrument_id ? String(p.instrument_id) : '',
     inInvest: p?.in_invest_portfolio ?? false,
     inInvestTouched: false,
@@ -272,6 +276,10 @@ function FormBody({
   const hasCounterparty = form.assetClass === 'receivable' || form.assetClass === 'liability'
   const pending = archiving || saving || createPosition.isPending || updatePosition.isPending || createInstrument.isPending || updateInstrument.isPending
   const hasBank = !NO_BANK_CLASSES.includes(form.assetClass)
+  const isDeposit = form.assetClass === 'deposit'
+  // Sent only when it says something new, and never for another class (the server clears it on reclassify).
+  const maturityDate = isDeposit ? orNull(form.maturityDate) : null
+  const maturityChanged = isDeposit && maturityDate !== (editing?.maturity_date ?? null)
   const existingInstrument =
     priced && form.instrument !== '' && form.instrument !== NEW_INSTRUMENT ? instruments.data?.find((i) => String(i.id) === form.instrument) : undefined
   const edits = existingInstrument && instrumentEdits?.id === existingInstrument.id ? instrumentEdits : null
@@ -389,11 +397,15 @@ function FormBody({
     }
     if (editing && existingInstrument && form.assetClass === 'bond' && !wantsMoexDates(edits, instrumentSource)) {
       const changed = changedDates(existingInstrument, edits)
-      const early = DATE_FIELDS.find(({ key }) => changed[key] && changed[key] < EARLIEST_BOND_DATE)
+      const early = DATE_FIELDS.find(({ key }) => changed[key] && changed[key] < EARLIEST_DATE)
       if (early) {
-        setLocalError(`${early.name}: the date is before 1990. Type the year with four digits.`)
+        setLocalError(earlyDateError(early.name))
         return
       }
+    }
+    if (maturityChanged && maturityDate !== null && maturityDate < EARLIEST_DATE) {
+      setLocalError(earlyDateError('Maturity date'))
+      return
     }
     if (editing && existingInstrument && instrumentSourceTouched && instrumentSource !== 'manual' && instrumentExternalId.trim() === '') return
     if (needsCurrencyConfirm && !confirmed) {
@@ -474,6 +486,7 @@ function FormBody({
               // Only when it changed: the server syncs the open draft's row whenever the field is sent.
               ...(form.inInvest !== editing.in_invest_portfolio ? { in_invest_portfolio: form.inInvest } : {}),
               comment: orNull(form.comment),
+              ...(maturityChanged ? { maturity_date: maturityDate } : {}),
             },
           })
         }
@@ -494,6 +507,7 @@ function FormBody({
           counterparty: hasCounterparty ? orNull(form.counterparty) : null,
           instrument_id: priced ? instrumentId : null,
           comment: orNull(form.comment),
+          ...(isDeposit ? { maturity_date: maturityDate } : {}),
           // Left out unless touched: the server then applies its class-dependent default.
           ...(form.inInvestTouched ? { in_invest_portfolio: form.inInvest } : {}),
         })
@@ -514,7 +528,10 @@ function FormBody({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Asset class" hint={editing && form.assetClass !== editing.asset_class ? 'Applies from now on. Past snapshots keep the old class.' : undefined}>
           {(a) => (
-            <SelectInput {...a} value={form.assetClass} onChange={(e) => set('assetClass', e.target.value as AssetClass)}>
+            <SelectInput {...a} value={form.assetClass} onChange={(e) =>
+              // The maturity date starts over from the stored one, so nothing typed for another class is left behind.
+              setForm((f) => ({ ...f, assetClass: e.target.value as AssetClass, maturityDate: editing?.maturity_date ?? '' }))
+            }>
               {ASSET_CLASS_ORDER.map((c) => (
                 <option key={c} value={c}>
                   {ASSET_CLASS_LABEL[c]}
@@ -561,6 +578,11 @@ function FormBody({
       )}
       {hasCounterparty && (
         <Field label="Counterparty (optional)">{(a) => <TextInput {...a} value={form.counterparty} onChange={(e) => set('counterparty', e.target.value)} />}</Field>
+      )}
+      {isDeposit && (
+        <Field label="Maturity date (optional)">
+          {(a) => <TextInput {...a} type="date" className="num" max="9999-12-31" value={form.maturityDate} onChange={(e) => set('maturityDate', e.target.value)} />}
+        </Field>
       )}
       {priced && (
         <div className="flex flex-col gap-4 rounded-(--radius) bg-muted/50 p-4">

@@ -138,3 +138,100 @@ describe('the Matures column', () => {
     expect(order()).toEqual(['2', '1', '3', '4', '5'])
   })
 })
+
+describe('the Matures column of deposits', () => {
+  // Today is 2026-12-28.
+  const DEPOSITS: [name: string, date: string | null][] = [
+    ['Later', '2027-06-15'],
+    ['Over', '2026-12-27'],
+    ['Open', null],
+    ['Today', '2026-12-28'],
+  ]
+
+  function renderDeposits() {
+    const items: Item[] = DEPOSITS.map(([name], i) => ({
+      id: i + 1,
+      position_id: i + 1,
+      position_name: name,
+      asset_class: 'deposit',
+      qty: null,
+      price: null,
+      ccy: 'RUB',
+      fx_rate: '1.00000000',
+      value_ccy: '1000.0000',
+      value_base: '1000.0000',
+      in_invest_portfolio: false,
+      price_origin: null,
+      price_date: null,
+    }))
+    const positions = DEPOSITS.map(([name, date], i): [number, Position] => [
+      i + 1,
+      { id: i + 1, name, asset_class: 'deposit', ccy: 'RUB', institution: null, instrument_id: null, counterparty: null, in_invest_portfolio: false, comment: null, maturity_date: date, is_active: true, created_at: '2026-01-01T00:00:00Z' },
+    ])
+    const noop = vi.fn(async () => null)
+    const meta: GridMeta = {
+      positions: new Map(positions),
+      instruments: new Map(),
+      banks: [],
+      currencies: ['RUB'],
+      onCurrency: vi.fn(),
+      onBank: vi.fn(),
+      onRenamePosition: noop,
+      onRenameInstrument: noop,
+      onTicker: noop,
+      onRenameBank: noop,
+      onUseExisting: noop,
+      onInvest: vi.fn(),
+      onEdit: vi.fn(),
+      onUseAutoPrice: vi.fn(),
+      priceBusy: false,
+      investPending: new Map(),
+    }
+    render(
+      <BalancesGrid items={items} meta={meta} sortId="deposits-test" isPriced={() => false} notes={{}} rowErrors={{}} issues={new Map()} texts={{}} dirty={new Set()} errors={{}} classTotals={new Map([['deposit', '4000.0000']])} onText={vi.fn()} onPasteReject={vi.fn()} onCommit={vi.fn()} onRemove={vi.fn()} />,
+    )
+  }
+
+  const cell = (name: string) => within(screen.getByRole('button', { name: `Rename ${name}` }).closest('tr')!).getAllByRole('cell')[1]
+  const shownDate = (name: string) => cell(name).querySelector('[aria-hidden]')!.textContent
+  const rows = () => screen.getAllByRole('button', { name: /^Rename / }).map((b) => b.getAttribute('aria-label')!.replace('Rename ', ''))
+
+  it('sits after Name', () => {
+    renderDeposits()
+    expect(screen.getAllByRole('columnheader').slice(0, 3).map((h) => h.textContent)).toEqual(['Name', 'Matures', 'Bank'])
+  })
+
+  it('shows a coming date, Matured for a past one and a dash without one', () => {
+    renderDeposits()
+    expect(shownDate('Later')).toBe('Jun 15, 2027')
+    expect(shownDate('Today')).toBe('Dec 28, 2026')
+    expect(shownDate('Over')).toBe('Matured')
+    expect(cell('Over').querySelector('[title]')!.getAttribute('title')).toBe('Maturity Dec 27, 2026')
+    expect(cell('Over').querySelector('.sr-only')!.textContent).toBe('Matured: maturity Dec 27, 2026')
+    expect(shownDate('Open')).toBe('—')
+    expect(within(cell('Open')).getByText('No date known')).toBeTruthy()
+  })
+
+  it('sorts by the date, undated rows last both ways', () => {
+    renderDeposits()
+    fireEvent.click(screen.getByRole('button', { name: 'Matures' }))
+    expect(rows()).toEqual(['Over', 'Today', 'Later', 'Open'])
+    fireEvent.click(screen.getByRole('button', { name: 'Matures' }))
+    expect(rows()).toEqual(['Later', 'Today', 'Over', 'Open'])
+  })
+
+  it('keeps the section total over In RUB', () => {
+    renderDeposits()
+    const spans = (row: HTMLElement) => within(row).getAllByRole('cell').reduce((n, c) => n + (c as HTMLTableCellElement).colSpan, 0)
+    const bar = screen.getByTestId('group-total-deposit').closest('tr')!
+    expect(spans(bar)).toBe(screen.getAllByRole('columnheader').length)
+  })
+
+  it('moves down the balances with Enter', () => {
+    renderDeposits()
+    const balances = screen.getAllByRole('textbox', { name: /: balance$/ })
+    balances[0].focus()
+    fireEvent.keyDown(balances[0], { key: 'Enter' })
+    expect(document.activeElement).toBe(balances[1])
+  })
+})
