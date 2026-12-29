@@ -6,6 +6,9 @@ import { GroupedNumberInput } from './GroupedNumberInput'
 export const controlClass =
   'h-10 w-full rounded-(--radius) border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-60 aria-invalid:border-negative'
 
+/** `controlClass` for a dropdown: our own arrow, with room for it. */
+export const selectClass = `${controlClass} select-arrow pr-8`
+
 export function Field({
   label,
   hint,
@@ -41,7 +44,7 @@ export function TextInput({ className, ...props }: ComponentProps<'input'>) {
 }
 
 export function SelectInput({ className, ...props }: ComponentProps<'select'>) {
-  return <select className={cn(controlClass, className)} {...props} />
+  return <select className={cn(selectClass, className)} {...props} />
 }
 
 /**

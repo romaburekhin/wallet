@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
-import { controlClass } from '@/components/ui/fields'
+import { controlClass, selectClass } from '@/components/ui/fields'
 import { cn } from '@/lib/utils'
 
 const ADD_NEW = '__add_new_bank__'
@@ -162,7 +162,7 @@ export function BankSelect({
         aria-label={id ? undefined : label}
         title={value ?? undefined}
         disabled={disabled}
-        className={cn(controlClass, size)}
+        className={cn(selectClass, size, compact && 'pr-4.5 [--select-arrow-gap:0.4375rem]')}
         value={value ?? ''}
         onChange={(e) => {
           const v = e.target.value

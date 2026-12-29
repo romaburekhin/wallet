@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import type { components } from '@/api/schema'
 import { IssueMessage } from '@/components/IssueMessage'
-import { controlClass } from '@/components/ui/fields'
+import { selectClass } from '@/components/ui/fields'
 import { GroupedNumberInput } from '@/components/ui/GroupedNumberInput'
 import { BankSelect } from '@/features/positions/BankSelect'
 import { currencyOwner } from '@/features/positions/usePositionEdits'
@@ -695,7 +695,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                         <select
                           aria-label={`${item.position_name}: currency`}
                           disabled={owner.kind === 'locked'}
-                          className={cn(controlClass, 'h-9 w-full max-w-20 px-1')}
+                          className={cn(selectClass, 'h-9 w-full max-w-20 pr-4.5 pl-1.5 text-xs [--select-arrow-gap:0.4375rem]')}
                           value={item.ccy}
                           onChange={(e) => meta.onCurrency(position, e.target.value)}
                         >
