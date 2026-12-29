@@ -198,8 +198,13 @@ def _validate_position(session: Session, position: Position) -> None:
         raise ValidationFailed(f"instrument_id must be empty for {position.asset_class.value}")
 
 
+_MATURITY_NOT_DEPOSIT = "Only deposits have a maturity date"
+
+
 def create_position(session: Session, payload: PositionCreate) -> Position:
     _require_currency(session, payload.ccy)
+    if payload.asset_class != AssetClass.DEPOSIT and payload.maturity_date is not None:
+        raise ValidationFailed(_MATURITY_NOT_DEPOSIT)
     data = payload.model_dump()
     if payload.in_invest_portfolio is None:
         data["in_invest_portfolio"] = default_in_invest_portfolio(payload.asset_class, payload.ccy)
@@ -263,6 +268,10 @@ def update_position(session: Session, position_id: int, payload: PositionUpdate)
         if changes["ccy"] is None:
             raise ValidationFailed("ccy cannot be null")
         _require_currency(session, changes["ccy"])
+    if changes.get("asset_class", position.asset_class) != AssetClass.DEPOSIT:
+        if changes.get("maturity_date") is not None:
+            raise ValidationFailed(_MATURITY_NOT_DEPOSIT)
+        changes["maturity_date"] = None  # a reclassified deposit loses its date
     old_class = position.asset_class
     old_ccy = position.ccy
     for field, value in changes.items():

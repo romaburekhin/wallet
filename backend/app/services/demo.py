@@ -117,12 +117,21 @@ class _PositionSpec:
     comment: str | None = None
     instrument: str | None = None
     active: bool = True
+    matures_in_days: int | None = None
+    """Deposits only: the maturity date, counted from the day of seeding."""
 
 
 _POSITIONS: tuple[_PositionSpec, ...] = (
     _PositionSpec("debit", "Debit card", AssetClass.BANK_CASH, "RUB", "Everyday Bank"),
     _PositionSpec("savings", "Savings account", AssetClass.DEPOSIT, "RUB", "Large Bank"),
-    _PositionSpec("cny_dep", "Yuan deposit", AssetClass.DEPOSIT, "CNY", "Large Bank"),
+    _PositionSpec(
+        "cny_dep",
+        "Yuan deposit",
+        AssetClass.DEPOSIT,
+        "CNY",
+        "Large Bank",
+        matures_in_days=200,
+    ),
     _PositionSpec("cash_usd", "Cash dollars", AssetClass.CASH, "USD"),
     _PositionSpec("euro", "Euro account", AssetClass.BANK_CASH, "EUR", "Wise"),
     _PositionSpec("alipay", "Alipay", AssetClass.BANK_CASH, "CNY", "Alipay"),
@@ -395,7 +404,7 @@ def _finalized_at(date: dt.date) -> dt.datetime:
     return dt.datetime.combine(date, dt.time(18, 0), tzinfo=dt.UTC)
 
 
-def _write_market(session: Session) -> dict[str, Position]:
+def _write_market(session: Session, today: dt.date) -> dict[str, Position]:
     instruments: dict[str, Instrument] = {}
     for key, instrument_spec in _INSTRUMENTS.items():
         instruments[key] = Instrument(
@@ -423,6 +432,11 @@ def _write_market(session: Session) -> dict[str, Position]:
             in_invest_portfolio=spec.asset_class in INVEST_CLASSES,
             is_active=spec.active,
             comment=spec.comment,
+            maturity_date=(
+                None
+                if spec.matures_in_days is None
+                else today + dt.timedelta(days=spec.matures_in_days)
+            ),
         )
     session.add_all(positions.values())
     session.flush()
@@ -607,7 +621,7 @@ def seed_demo(session: Session, today: dt.date) -> None:
     series = _simulate(rng)
     fx = _simulate_fx(rng)
 
-    positions = _write_market(session)
+    positions = _write_market(session, today)
     invest_value = _write_weeks(session, dates, fx, series, positions)
     _write_plan(session, today.year, dates, invest_value)
     _write_interest(session, rng, today, dates, fx)
