@@ -135,3 +135,126 @@ describe('bond dates in the position form', () => {
     expect(screen.queryByLabelText('Maturity (optional)')).toBeNull()
   })
 })
+
+const DATE = 'Maturity date (optional)'
+const deposit = async (name: string) => (await mockApi.positions()).find((p) => p.name === name)!
+const assetClass = (value: string) => fireEvent.change(screen.getByLabelText('Asset class'), { target: { value } })
+
+function renderAdd() {
+  const onClose = vi.fn()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
+  render(
+    <QueryClientProvider client={client}>
+      <PositionDialog open editing={undefined} defaultClass="deposit" onClose={onClose} />
+    </QueryClientProvider>,
+  )
+  type('Name', 'Term deposit')
+  return onClose
+}
+
+async function add(onClose: () => void) {
+  fireEvent.click(screen.getByRole('button', { name: 'Add position' }))
+  await waitFor(() => expect(onClose).toHaveBeenCalled())
+}
+
+describe('the maturity date of a deposit in the position form', () => {
+  it('creates a deposit with the typed date', async () => {
+    const spy = vi.spyOn(mockApi, 'createPosition')
+    const onClose = renderAdd()
+    expect(input(DATE).max).toBe('9999-12-31')
+    type(DATE, '2027-09-01')
+    await add(onClose)
+    expect(spy.mock.calls[0][0]).toMatchObject({ asset_class: 'deposit', maturity_date: '2027-09-01' })
+    expect((await deposit('Term deposit')).maturity_date).toBe('2027-09-01')
+  })
+
+  it('creates a deposit without a date as null', async () => {
+    const spy = vi.spyOn(mockApi, 'createPosition')
+    await add(renderAdd())
+    expect(spy.mock.calls[0][0].maturity_date).toBeNull()
+  })
+
+  it('sends no date for another class, and drops what was typed when the class is switched', async () => {
+    const spy = vi.spyOn(mockApi, 'createPosition')
+    const onClose = renderAdd()
+    type(DATE, '2027-09-01')
+    assetClass('cash')
+    expect(screen.queryByLabelText(DATE)).toBeNull()
+    assetClass('deposit')
+    expect(input(DATE).value).toBe('')
+    assetClass('cash')
+    await add(onClose)
+    expect(spy.mock.calls[0][0]).not.toHaveProperty('maturity_date')
+  })
+
+  it('does not send an untouched date', async () => {
+    const spy = vi.spyOn(mockApi, 'updatePosition')
+    const onClose = await renderEdit(2, DATE)
+    expect(input(DATE).value).toBe('2027-06-15')
+    await save(onClose)
+    expect(spy.mock.calls[0][1]).not.toHaveProperty('maturity_date')
+  })
+
+  it.each([
+    ['a changed date', '2028-01-31', '2028-01-31'],
+    ['an emptied date as null', '', null],
+    ['a past date from 1990 on', '1990-01-01', '1990-01-01'],
+  ])('sends %s', async (_, typed, sent) => {
+    const spy = vi.spyOn(mockApi, 'updatePosition')
+    const onClose = await renderEdit(2, DATE)
+    type(DATE, typed)
+    await save(onClose)
+    expect(spy.mock.calls[0][1].maturity_date).toBe(sent)
+    expect((await deposit('Savings account')).maturity_date).toBe(sent)
+  })
+
+  it('sends no date when the deposit is reclassified, and the server clears it', async () => {
+    const spy = vi.spyOn(mockApi, 'updatePosition')
+    const onClose = await renderEdit(2, DATE)
+    type(DATE, '2028-01-31')
+    assetClass('cash')
+    await save(onClose)
+    expect(spy.mock.calls[0][1]).not.toHaveProperty('maturity_date')
+    expect((await deposit('Savings account')).maturity_date).toBeNull()
+  })
+
+  it('goes back to the stored date when the class is switched away and back', async () => {
+    const spy = vi.spyOn(mockApi, 'updatePosition')
+    const onClose = await renderEdit(2, DATE)
+    type(DATE, '2028-01-31')
+    assetClass('cash')
+    assetClass('deposit')
+    expect(input(DATE).value).toBe('2027-06-15')
+    await save(onClose)
+    expect(spy.mock.calls[0][1]).not.toHaveProperty('maturity_date')
+  })
+
+  it.each([
+    ['a date before 1990', '0027-03-17', 'Maturity date: the date is before 1990. Type the year with four digits.'],
+    ['a half-typed date', '', 'Finish the date or clear the field.'],
+  ])('rejects %s', async (_, typed, message) => {
+    const spy = vi.spyOn(mockApi, 'updatePosition')
+    const onClose = await renderEdit(2, DATE)
+    // jsdom never reports badInput itself.
+    if (typed === '') Object.defineProperty(input(DATE), 'validity', { value: { badInput: true } })
+    type(DATE, typed)
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(message)
+    expect(spy).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('rejects an early date on a new deposit too', async () => {
+    const spy = vi.spyOn(mockApi, 'createPosition')
+    renderAdd()
+    type(DATE, '0027-03-17')
+    fireEvent.click(screen.getByRole('button', { name: 'Add position' }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/before 1990/)
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('is refused by the mock server for another class', async () => {
+    await expect(mockApi.updatePosition(1, { maturity_date: '2027-01-01' })).rejects.toMatchObject({ status: 422 })
+    await expect(mockApi.createPosition({ name: 'Wallet', asset_class: 'cash', ccy: 'RUB', maturity_date: '2027-01-01' })).rejects.toMatchObject({ status: 422 })
+  })
+})
