@@ -164,6 +164,12 @@ Spec: `docs/superpowers/specs/2026-11-29-interest-entries-design.md`.
 - `PATCH /api/instruments/{id}` with any date sets `dates_manual`; `dates_manual: false` returns the bond to MOEX dates.
 - MOEX dates are cleared when a PATCH points the bond at another security (a different external id or another automatic source); switching it to a manual price keeps them.
 
+**Deposit maturity date** (2026-12-29)
+
+- `PositionRead`, `PositionCreate` and `PositionUpdate` gain `maturity_date` (date or null), typed by hand, for class `deposit` only: 422 for a non-null date on any other class.
+- `PATCH /api/positions/{id}` with `maturity_date: null` clears it; reclassifying a deposit to another class clears it too. Any calendar date is accepted, past ones included.
+- For bonds the dates stay on the instrument (above); `PositionRead.maturity_date` is null for them.
+
 ## Phase 7, demo data (in openapi.json now)
 
 Spec: `docs/superpowers/specs/2026-12-07-public-release-design.md`.

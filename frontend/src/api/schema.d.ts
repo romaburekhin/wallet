@@ -1222,6 +1222,8 @@ export interface components {
             in_invest_portfolio?: boolean | null;
             /** Comment */
             comment?: string | null;
+            /** Maturity Date */
+            maturity_date?: string | null;
         };
         /** PositionRead */
         PositionRead: {
@@ -1243,6 +1245,8 @@ export interface components {
             in_invest_portfolio: boolean;
             /** Comment */
             comment?: string | null;
+            /** Maturity Date */
+            maturity_date?: string | null;
             /** Id */
             id: number;
             /** Is Active */
@@ -1262,6 +1266,9 @@ export interface components {
          *     fixing a wrong currency label, so the open check-in draft's row keeps its number and is
          *     revalued at the new currency's rate. Securities and crypto take their currency from the
          *     instrument: changing `ccy` here for them is a 422 (PATCH the instrument instead).
+         *
+         *     `maturity_date`: null clears it. 422 for a non-null date when the resulting class is not
+         *     `deposit` (the same on create). Reclassifying a deposit to another class clears its date.
          */
         PositionUpdate: {
             /** Name */
@@ -1281,6 +1288,8 @@ export interface components {
             is_active?: boolean | null;
             /** Comment */
             comment?: string | null;
+            /** Maturity Date */
+            maturity_date?: string | null;
         };
         /**
          * PriceOrigin

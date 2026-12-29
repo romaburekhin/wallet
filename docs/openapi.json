@@ -3408,6 +3408,18 @@
               }
             ],
             "title": "Comment"
+          },
+          "maturity_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maturity Date"
           }
         },
         "type": "object",
@@ -3482,6 +3494,18 @@
               }
             ],
             "title": "Comment"
+          },
+          "maturity_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maturity Date"
           },
           "id": {
             "type": "integer",
@@ -3610,11 +3634,23 @@
               }
             ],
             "title": "Comment"
+          },
+          "maturity_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maturity Date"
           }
         },
         "type": "object",
         "title": "PositionUpdate",
-        "description": "Partial update: only fields that are sent are changed.\n\n`asset_class` reclassifies the position from now on; past snapshot items keep their class.\n`ccy` changes the currency from now on (past snapshot items keep theirs); it is meant for\nfixing a wrong currency label, so the open check-in draft's row keeps its number and is\nrevalued at the new currency's rate. Securities and crypto take their currency from the\ninstrument: changing `ccy` here for them is a 422 (PATCH the instrument instead)."
+        "description": "Partial update: only fields that are sent are changed.\n\n`asset_class` reclassifies the position from now on; past snapshot items keep their class.\n`ccy` changes the currency from now on (past snapshot items keep theirs); it is meant for\nfixing a wrong currency label, so the open check-in draft's row keeps its number and is\nrevalued at the new currency's rate. Securities and crypto take their currency from the\ninstrument: changing `ccy` here for them is a 422 (PATCH the instrument instead).\n\n`maturity_date`: null clears it. 422 for a non-null date when the resulting class is not\n`deposit` (the same on create). Reclassifying a deposit to another class clears its date."
       },
       "PriceOrigin": {
         "type": "string",

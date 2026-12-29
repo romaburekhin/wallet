@@ -94,6 +94,7 @@ Unique: `(ticker, ccy)`; `(price_source, external_id)` when external_id is not n
 | in_invest_portfolio | bool | default for the position's rows in new check-ins; import default: all bonds, plus deposits and shares in RUB |
 | is_active | bool | default true; false = archived |
 | comment | text null | |
+| maturity_date | date null | deposits only (check): when the deposit ends, typed by hand |
 | created_at | timestamptz | |
 
 Unique: `(name, institution, ccy)`.
