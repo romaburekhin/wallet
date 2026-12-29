@@ -235,3 +235,93 @@ describe('the Matures column of deposits', () => {
     expect(document.activeElement).toBe(balances[1])
   })
 })
+
+describe('the Matures column of a row reclassified during the draft', () => {
+  // The draft row keeps its old class; the position already has the new one. Today is 2026-12-28.
+  type Row = { name: string; cls: 'bond' | 'deposit'; now: 'bond' | 'deposit'; date: string | null }
+
+  function renderRows(rows: Row[]) {
+    const isBond = (i: number) => rows[i].now === 'bond'
+    const items: Item[] = rows.map((r, i) => ({
+      id: i + 1,
+      position_id: i + 1,
+      position_name: r.name,
+      asset_class: r.cls,
+      qty: r.cls === 'bond' ? '1.00000000' : null,
+      price: r.cls === 'bond' ? '1000.0000' : null,
+      ccy: 'RUB',
+      fx_rate: '1.00000000',
+      value_ccy: '1000.0000',
+      value_base: '1000.0000',
+      in_invest_portfolio: false,
+      price_origin: null,
+      price_date: null,
+    }))
+    const positions = rows.map((r, i): [number, Position] => [
+      i + 1,
+      { id: i + 1, name: r.name, asset_class: r.now, ccy: 'RUB', institution: null, instrument_id: isBond(i) ? i + 1 : null, counterparty: null, in_invest_portfolio: false, comment: null, maturity_date: isBond(i) ? null : r.date, is_active: true, created_at: '2026-01-01T00:00:00Z' },
+    ])
+    const instruments = rows.flatMap((r, i): [number, Instrument][] => (isBond(i) ? [[i + 1, bond(i + 1, { name: r.name, maturity_date: r.date })]] : []))
+    const noop = vi.fn(async () => null)
+    const meta: GridMeta = {
+      positions: new Map(positions),
+      instruments: new Map(instruments),
+      banks: [],
+      currencies: ['RUB'],
+      onCurrency: vi.fn(),
+      onBank: vi.fn(),
+      onRenamePosition: noop,
+      onRenameInstrument: noop,
+      onTicker: noop,
+      onRenameBank: noop,
+      onUseExisting: noop,
+      onInvest: vi.fn(),
+      onEdit: vi.fn(),
+      onUseAutoPrice: vi.fn(),
+      priceBusy: false,
+      investPending: new Map(),
+    }
+    render(
+      <BalancesGrid items={items} meta={meta} sortId="reclassified-test" isPriced={(item) => isBond(item.position_id! - 1)} notes={{}} rowErrors={{}} issues={new Map()} texts={{}} dirty={new Set()} errors={{}} classTotals={new Map([[rows[0].cls, '2000.0000']])} onText={vi.fn()} onPasteReject={vi.fn()} onCommit={vi.fn()} onRemove={vi.fn()} />,
+    )
+  }
+
+  const shownDate = (name: string) => {
+    const row = screen.getByRole('button', { name: `Rename ${name}` }).closest('tr')!
+    const column = screen.getAllByRole('columnheader').findIndex((h) => h.textContent === 'Matures')
+    return within(row).getAllByRole('cell')[column].querySelector('[aria-hidden]')!.textContent
+  }
+  const rowNames = () => screen.getAllByRole('button', { name: /^Rename / }).map((b) => b.getAttribute('aria-label')!.replace('Rename ', ''))
+  const barSpan = (cls: string) =>
+    within(screen.getByTestId(`group-total-${cls}`).closest('tr')!)
+      .getAllByRole('cell')
+      .reduce((n, c) => n + (c as HTMLTableCellElement).colSpan, 0)
+
+  it.each<{ title: string; cls: Row['cls']; rows: Row[] }>([
+    {
+      title: 'a bond row whose position is now a deposit',
+      cls: 'bond',
+      rows: [
+        { name: 'Kept', cls: 'bond', now: 'bond', date: '2028-06-15' },
+        { name: 'Moved', cls: 'bond', now: 'deposit', date: '2027-03-17' },
+      ],
+    },
+    {
+      title: 'a deposit row whose position is now a bond',
+      cls: 'deposit',
+      rows: [
+        { name: 'Kept', cls: 'deposit', now: 'deposit', date: '2028-06-15' },
+        { name: 'Moved', cls: 'deposit', now: 'bond', date: '2027-03-17' },
+      ],
+    },
+  ])('shows and sorts by the current date of $title', ({ cls, rows }) => {
+    renderRows(rows)
+    expect(shownDate('Moved')).toBe('Mar 17, 2027')
+    expect(shownDate('Kept')).toBe('Jun 15, 2028')
+    fireEvent.click(screen.getByRole('button', { name: 'Matures' }))
+    expect(rowNames()).toEqual(['Moved', 'Kept'])
+    fireEvent.click(screen.getByRole('button', { name: 'Matures' }))
+    expect(rowNames()).toEqual(['Kept', 'Moved'])
+    expect(barSpan(cls)).toBe(screen.getAllByRole('columnheader').length)
+  })
+})

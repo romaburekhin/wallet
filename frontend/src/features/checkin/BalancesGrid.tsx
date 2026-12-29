@@ -404,7 +404,7 @@ export function BalancesGrid(props: BalancesGridProps) {
       name: sortName(i),
       counterparty: p?.counterparty ?? '',
       ticker: ins?.ticker ?? '',
-      matures: (i.asset_class === 'deposit' ? p?.maturity_date : ins?.next_date) ?? null,
+      matures: (ins ? ins.next_date : p?.maturity_date) ?? null,
       bank: NO_BANK_CLASSES.includes(i.asset_class) ? '' : (p?.institution ?? ''),
       ccy: i.ccy,
       balance: priced ? null : i.value_ccy,
@@ -669,7 +669,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                       ) : (
                         NONE
                       ),
-                    matures: () => (item.asset_class === 'deposit' ? <DepositDateCell date={position?.maturity_date} /> : <BondDateCell bond={instrument} />),
+                    matures: () => (instrument ? <BondDateCell bond={instrument} /> : <DepositDateCell date={position?.maturity_date} />),
                     bank: () =>
                       meta && position && !NO_BANK_CLASSES.includes(item.asset_class) ? (
                         <BankSelect
