@@ -48,6 +48,7 @@ function pos(
     in_invest_portfolio: false,
     comment: null,
     maturity_date: null,
+    return_pct: 100,
     is_active: true,
     created_at: CREATED,
     ...extra,
@@ -62,7 +63,7 @@ export const MOCK_POSITIONS: S['PositionRead'][] = [
   pos(5, 'Alipay', 'bank_cash', 'CNY', { institution: 'Alipay' }),
   pos(6, 'Current account', 'bank_cash', 'RSD', { institution: 'Raiffeisen Serbia' }),
   pos(7, 'Chequing', 'bank_cash', 'CAD', { institution: 'RBC' }),
-  pos(8, 'Loan to Alex', 'receivable', 'RUB', { counterparty: 'Alex', comment: 'repaid in instalments' }),
+  pos(8, 'Loan to Alex', 'receivable', 'RUB', { counterparty: 'Alex', comment: 'repaid in instalments', return_pct: 80 }),
   pos(9, 'Mortgage', 'liability', 'RUB', { institution: 'Large Bank' }),
   pos(10, 'Credit card', 'liability', 'RUB', { institution: 'Everyday Bank' }),
   pos(11, 'Large Bank shares', 'share', 'RUB', { institution: 'Brokerage', instrument_id: 1, in_invest_portfolio: true }),
@@ -182,7 +183,9 @@ function build(): BuiltSnapshot[] {
       }
       const valueCcyCents = toCents(valueCcy)
       const rate = fx[position.ccy]
-      const valueBaseCents = Math.round(valueCcyCents * rate)
+      // The share is set on the position-level weeks only; the older history counts everything.
+      const returnPct = i < N - POSITION_WEEKS ? 100 : position.return_pct!
+      const valueBaseCents = Math.round((valueCcyCents * rate * returnPct) / 100)
       fullItems.push({
         id: snapId * 100 + position.id,
         position_id: position.id,
@@ -194,6 +197,7 @@ function build(): BuiltSnapshot[] {
         fx_rate: rate.toFixed(8),
         value_ccy: centsToStr(valueCcyCents),
         value_base: centsToStr(valueBaseCents),
+        return_pct: returnPct,
         in_invest_portfolio: position.in_invest_portfolio,
         price_origin: null,
         price_date: null,
@@ -223,6 +227,7 @@ function build(): BuiltSnapshot[] {
           fx_rate: '1.00000000',
           value_ccy: centsToStr(cents),
           value_base: centsToStr(cents),
+          return_pct: 100,
           in_invest_portfolio: false,
           price_origin: null,
           price_date: null,
@@ -236,7 +241,7 @@ function build(): BuiltSnapshot[] {
       const base = centsOf(it.value_base)
       classCents.set(it.asset_class, (classCents.get(it.asset_class) ?? 0) + base)
       const cur = ccyCents.get(it.ccy) ?? { ccy: 0, base: 0 }
-      ccyCents.set(it.ccy, { ccy: cur.ccy + centsOf(it.value_ccy), base: cur.base + base })
+      ccyCents.set(it.ccy, { ccy: cur.ccy + Math.round((centsOf(it.value_ccy) * it.return_pct) / 100), base: cur.base + base })
       if (it.asset_class === 'liability') liabilities += base
       else assets += base
     }

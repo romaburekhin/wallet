@@ -468,6 +468,8 @@ export function BalancesStep({
           onText={editor.onText}
           onPasteReject={editor.setCellError}
           onCommit={editor.onCommit}
+          onReturnCommit={editor.commitReturn}
+          onReturnRevert={editor.revertReturn}
           onRemove={(id) => void editor.removeItem(id)}
         />
       </Card>

@@ -169,7 +169,7 @@ describe('automatic suggestion for a new instrument', () => {
 describe('Find price source on an existing bond', () => {
   it('fills the face value and saves it with the instrument', async () => {
     const instrument = await mockApi.createInstrument({ asset_class: 'bond', ticker: 'CORPB30', name: 'Corporate bond 2030', ccy: 'RUB', price_source: 'manual' })
-    const position = await mockApi.createPosition({ name: 'Corporate bond', asset_class: 'bond', ccy: 'RUB', instrument_id: instrument.id })
+    const position = await mockApi.createPosition({ name: 'Corporate bond', asset_class: 'bond', ccy: 'RUB', instrument_id: instrument.id, return_pct: 100 })
     const onClose = vi.fn()
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
     render(

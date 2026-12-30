@@ -77,7 +77,7 @@ describe('currency and bank in the balances table', () => {
     // Securities show the instrument name and ticker.
     const row = within(screen.getByText('LBNK').closest('tr')!)
     expect(row.getAllByText('Large Bank').some((el) => el.tagName === 'SPAN')).toBe(true) // the Name cell, not the bank option
-    const second = await mockApi.createPosition({ name: 'Large Bank ADR', asset_class: 'share', ccy: 'RUB', instrument_id: 1 })
+    const second = await mockApi.createPosition({ name: 'Large Bank ADR', asset_class: 'share', ccy: 'RUB', instrument_id: 1, return_pct: 100 })
 
     fireEvent.change(screen.getByLabelText('Large Bank shares: currency'), { target: { value: 'USD' } })
     const dialog = await screen.findByRole('dialog', { name: /Change the currency of Large Bank/ })

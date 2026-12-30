@@ -59,7 +59,7 @@ describe('rename a bank from the check-in', () => {
   })
 
   it('shows the 409 inside the dialog when a position would collide, and changes nothing', async () => {
-    const extra = await mockApi.createPosition({ name: 'Debit card', asset_class: 'deposit', ccy: 'RUB', institution: 'Other Bank' })
+    const extra = await mockApi.createPosition({ name: 'Debit card', asset_class: 'deposit', ccy: 'RUB', institution: 'Other Bank', return_pct: 100 })
     await toBalances()
     // The table lists Other Bank too: renaming Everyday Bank onto it collides on (Debit card, RUB).
     const dialog = openRename()

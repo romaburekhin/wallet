@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import type { components } from '@/api/schema'
 import { IssueMessage } from '@/components/IssueMessage'
@@ -7,12 +7,13 @@ import { GroupedNumberInput } from '@/components/ui/GroupedNumberInput'
 import { BankSelect } from '@/features/positions/BankSelect'
 import { currencyOwner } from '@/features/positions/usePositionEdits'
 import { ASSET_CLASS_LABEL, ASSET_CLASS_ORDER, NO_BANK_CLASSES, PRICED_CLASSES, assetClassColor, priceOriginText, type AssetClass } from '@/lib/labels'
-import { compareDecimal, decimalAbs, formatMoney, formatNumber, formatPercent, isNegative, isZero } from '@/lib/money'
+import { compareDecimal, decimalAbs, decimalSum, formatMoney, formatNumber, formatPercent, isNegative, isZero } from '@/lib/money'
 import { priceSourceUrl } from '@/lib/priceSource'
 import { groupedDecimal } from '@/lib/groupedInput'
+import { RETURN_PCT_HINT, owedBase } from '@/lib/returnPct'
 import { LARGE_CHANGE_ROW, cn } from '@/lib/utils'
 import { BondDateCell, DepositDateCell } from './BondDateCell'
-import { COL, type CellField, cellKey } from './cells'
+import { COL, RETURN_COL, type CellField, cellKey } from './cells'
 import { EditableText } from './EditableText'
 import { isNavKey, nextCell, type Cell } from './gridNav'
 import { DEFAULT_SORT, changeInBase, changeOf, changedFields, compareRows, loadSort, nextSort, saveSort, type Sort, type SortKey, type SortRow } from './gridSort'
@@ -52,7 +53,7 @@ export interface GridMeta {
   investPending: ReadonlyMap<number, boolean>
 }
 
-type ColumnId = 'name' | 'counterparty' | 'ticker' | 'matures' | 'bank' | 'ccy' | 'balance' | 'qty' | 'price' | 'value' | 'last' | 'change' | 'rub' | 'invest' | 'edit' | 'remove'
+type ColumnId = 'name' | 'counterparty' | 'ticker' | 'matures' | 'bank' | 'ccy' | 'balance' | 'return' | 'qty' | 'price' | 'value' | 'last' | 'change' | 'rub' | 'invest' | 'edit' | 'remove'
 
 const COLUMN_LABEL: Record<ColumnId, string> = {
   name: 'Name',
@@ -62,6 +63,7 @@ const COLUMN_LABEL: Record<ColumnId, string> = {
   bank: 'Bank',
   ccy: 'Currency',
   balance: 'Balance',
+  return: 'Return %',
   qty: 'Quantity',
   price: 'Price',
   value: 'Value',
@@ -90,6 +92,7 @@ const COLUMN_WIDTH: Record<ColumnId, string> = {
   bank: 'w-24',
   ccy: 'w-18',
   balance: 'w-24',
+  return: 'w-18',
   qty: 'w-19',
   price: 'w-19',
   value: 'w-30',
@@ -104,7 +107,7 @@ const COLUMN_WIDTH: Record<ColumnId, string> = {
 /**
  * The bond table has one column more (Matures), so it has its own widths: 56rem (896 px, what two classic scrollbars
  * leave at 1280 px), the mixed set with a reclassified balance row too. A mixed deposit section (Matures on top of the
- * widest set) uses them as well. Everything else keeps the widths above: the plain deposit set fits with them.
+ * widest set) uses them as well, as does a mixed receivable section (Return % on top of the widest set). Everything else keeps the widths above: the plain deposit set fits with them.
  */
 const BOND_WIDTH: Partial<Record<ColumnId, string>> = {
   ticker: 'w-18',
@@ -118,10 +121,10 @@ const BOND_WIDTH: Partial<Record<ColumnId, string>> = {
   remove: 'w-9',
 }
 
-const RIGHT: ColumnId[] = ['balance', 'qty', 'price', 'value', 'last', 'change', 'rub']
+const RIGHT: ColumnId[] = ['balance', 'return', 'qty', 'price', 'value', 'last', 'change', 'rub']
 
 /** The columns a header click sorts by; Invest, Edit and Remove are not data. */
-const SORTABLE: ColumnId[] = ['name', 'counterparty', 'ticker', 'matures', 'bank', 'ccy', 'balance', 'qty', 'price', 'value', 'last', 'change', 'rub']
+const SORTABLE: ColumnId[] = ['name', 'counterparty', 'ticker', 'matures', 'bank', 'ccy', 'balance', 'return', 'qty', 'price', 'value', 'last', 'change', 'rub']
 
 /**
  * Which columns each asset class gets: only what makes sense for it. The Invest, Edit and Remove columns are added to all.
@@ -132,7 +135,7 @@ const CLASS_COLUMNS: Record<AssetClass, ColumnId[]> = {
   bank_cash: ['name', 'bank', 'ccy', 'balance', 'last', 'change', 'rub'],
   deposit: ['name', 'matures', 'bank', 'ccy', 'balance', 'last', 'change', 'rub'],
   cash: ['name', 'ccy', 'balance', 'last', 'change', 'rub'],
-  receivable: ['name', 'counterparty', 'ccy', 'balance', 'last', 'change', 'rub'],
+  receivable: ['name', 'counterparty', 'ccy', 'balance', 'return', 'last', 'change', 'rub'],
   liability: ['name', 'counterparty', 'ccy', 'balance', 'last', 'change', 'rub'],
   share: ['name', 'ticker', 'bank', 'ccy', 'qty', 'price', 'value', 'change', 'rub'],
   bond: ['name', 'ticker', 'matures', 'bank', 'ccy', 'qty', 'price', 'value', 'change', 'rub'],
@@ -145,6 +148,7 @@ const MIXED_COLUMNS: ColumnId[] = ['name', 'bank', 'ccy', 'balance', 'qty', 'pri
 /** Small monospace font, one line: a long ticker is cut with an ellipsis and shows in full on hover. */
 const tickerClass = () => 'num font-mono text-xs'
 
+const INPUT = 'num h-9 w-full min-w-0 rounded-[min(var(--radius),0.75rem)] border border-transparent bg-muted/60 px-1.5 text-right hover:border-border focus:bg-card'
 const TABLE_TEXT = 'text-[0.8125rem]'
 const HEAD = 'sticky z-10 border-b border-border bg-card py-2 pr-2 text-xs font-medium'
 const CELL = 'border-t border-border py-1.5 pr-2 align-top'
@@ -161,6 +165,7 @@ const NONE = <span className={cn(LEVEL, 'text-muted-foreground')}>—</span>
 
 /** The id of the origin label under a position's price: the price input points at it with aria-describedby. */
 const originId = (positionId: number) => `price-origin-${positionId}`
+const returnErrorId = (positionId: number) => `return-error-${positionId}`
 
 /**
  * The small muted label under a price, on one line: where it came from ("MOEX", "last week", "manual"). The full text
@@ -358,6 +363,10 @@ export interface BalancesGridProps {
   onPasteReject: (key: string, message: string) => void
   onCommit: (positionId: number, field: CellField) => void
   onRemove: (positionId: number) => void
+  /** Saves the Return % typed for a receivable. Without it the column is read-only text. */
+  onReturnCommit?: (positionId: number) => void
+  /** Escape in the Return % cell: back to the saved value. */
+  onReturnRevert?: (positionId: number) => void
 }
 
 /**
@@ -367,7 +376,7 @@ export interface BalancesGridProps {
  * Presentational: parsing, saving and server state live in the caller.
  */
 export function BalancesGrid(props: BalancesGridProps) {
-  const { items, previous, meta, snapshotDate, isPriced, notes, rowErrors, issues, texts, dirty, errors, classTotals, hideSectionBar, sortId, onText, onPasteReject, onCommit, onRemove } = props
+  const { items, previous, meta, snapshotDate, isPriced, notes, rowErrors, issues, texts, dirty, errors, classTotals, hideSectionBar, sortId, onText, onPasteReject, onCommit, onRemove, onReturnCommit, onReturnRevert } = props
   const rootRef = useRef<HTMLDivElement>(null)
 
   /** Securities sort by the name shown (the instrument's), everything else by position name. */
@@ -408,13 +417,14 @@ export function BalancesGrid(props: BalancesGridProps) {
       bank: NO_BANK_CLASSES.includes(i.asset_class) ? '' : (p?.institution ?? ''),
       ccy: i.ccy,
       balance: priced ? null : i.value_ccy,
+      return: priced ? null : String(i.return_pct),
       qty: priced ? i.qty : null,
       price: priced ? i.price : null,
       value: priced ? i.value_ccy : null,
       last: before?.value_ccy ?? null,
       // Sorted on the row-currency change at this week's rate: rows in different currencies order sensibly, and the
       // order follows the sign shown in the cell (a RUB difference would also carry the FX move).
-      change: change.kind === 'delta' && before ? changeInBase(i, before, change.delta) : null,
+      change: change.kind === 'delta' && before ? changeInBase(i, change.delta) : null,
       rub: i.value_base,
     }
   }
@@ -430,12 +440,13 @@ export function BalancesGrid(props: BalancesGridProps) {
         const base = mixed ? MIXED_COLUMNS : CLASS_COLUMNS[cls]
         // The mixed set has no Ticker: Matures goes where it would follow it, before Bank.
         const withDates = mixed && (cls === 'bond' || cls === 'deposit') ? base.flatMap((c): ColumnId[] => (c === 'bank' ? ['matures', c] : [c])) : base
-        const columns: ColumnId[] = [...withDates, 'invest', 'edit', 'remove']
+        const withReturn = mixed && cls === 'receivable' ? withDates.flatMap((c): ColumnId[] => (c === 'balance' ? [c, 'return'] : [c])) : withDates
+        const columns: ColumnId[] = [...withReturn, 'invest', 'edit', 'remove']
         const active = columns.includes(sort.key) ? sort : DEFAULT_SORT
         const keyed = new Map(rows.map((r) => [r, sortRowOf(r)]))
         const held = (r: Item) => frozen?.get(r.id) ?? Number.MAX_SAFE_INTEGER
         rows.sort((a, b) => held(a) - held(b) || compareRows(keyed.get(a)!, keyed.get(b)!, active))
-        const tight = cls === 'bond' || (mixed && cls === 'deposit')
+        const tight = cls === 'bond' || (mixed && (cls === 'deposit' || cls === 'receivable'))
         return { cls, rows, columns, tight, sort: active }
       }).filter((g) => g.rows.length),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -445,10 +456,65 @@ export function BalancesGrid(props: BalancesGridProps) {
   useEffect(() => {
     shownOrder.current = new Map(flat.map((i, k) => [i.id, k]))
   }, [flat])
-  const navRows = useMemo(() => flat.map((i) => (isPriced(i) ? [COL.qty, COL.price] : [COL.value])), [flat, isPriced])
+  /** A receivable's share can be typed only while its position is still a receivable (the server refuses it otherwise). */
+  const returnEditable = (i: Item) =>
+    Boolean(onReturnCommit) && i.asset_class === 'receivable' && !isPriced(i) && i.position_id !== null && meta?.positions.get(i.position_id)?.asset_class === 'receivable'
+  const navRows = flat.map((i) => (isPriced(i) ? [COL.qty, COL.price] : returnEditable(i) ? [COL.value, RETURN_COL] : [COL.value]))
 
   function focusCell(c: Cell) {
     rootRef.current?.querySelector<HTMLInputElement>(`[data-cell="${c.row}:${c.col}"]`)?.focus()
+  }
+
+  function navigate(e: KeyboardEvent<HTMLInputElement>, row: number, col: number) {
+    if (!isNavKey(e.key)) return
+    const el = e.currentTarget
+    if (e.key === 'ArrowLeft' && !(el.selectionStart === 0 && el.selectionEnd === 0)) return
+    if (e.key === 'ArrowRight' && !(el.selectionStart === el.value.length && el.selectionEnd === el.value.length)) return
+    const target = nextCell(navRows, { row, col }, e.key, e.shiftKey)
+    if (target) {
+      e.preventDefault()
+      focusCell(target)
+    } else if (e.key === 'ArrowRight') {
+      // Past the last cell of the row: the row's Invest toggle, else its remove button (so both work from the keyboard).
+      const btn = rootRef.current?.querySelector<HTMLElement>(`[data-invest="${row}"]:not(:disabled), [data-edit="${row}"], [data-remove="${row}"]`)
+      if (btn) {
+        e.preventDefault()
+        btn.focus()
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      el.blur()
+    }
+  }
+
+  function renderReturn(item: Item, rowIndex: number) {
+    if (!returnEditable(item)) return <span className={cn('num', LEVEL)}>{item.return_pct}</span>
+    const pid = item.position_id!
+    const key = cellKey(pid, 'return')
+    const error = errors[key]
+    return (
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        data-cell={`${rowIndex}:${RETURN_COL}`}
+        aria-label={`${item.position_name}: return %`}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? returnErrorId(pid) : undefined}
+        title={error}
+        className={cn(INPUT, dirty.has(key) && !error && 'border-primary/50', error && 'border-negative bg-negative/10')}
+        value={texts[key] ?? String(item.return_pct)}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => onText(key, e.target.value)}
+        onBlur={() => onReturnCommit?.(pid)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            onReturnRevert?.(pid)
+          } else navigate(e, rowIndex, RETURN_COL)
+        }}
+      />
+    )
   }
 
   function renderInput(item: Item, rowIndex: number, field: CellField, serverValue: string, describedBy?: string) {
@@ -468,7 +534,7 @@ export function BalancesGrid(props: BalancesGridProps) {
           aria-invalid={error ? true : undefined}
           title={error}
           className={cn(
-            'num h-9 w-full min-w-0 rounded-[min(var(--radius),0.75rem)] border border-transparent bg-muted/60 px-1.5 text-right hover:border-border focus:bg-card',
+            INPUT,
             changed && 'font-medium ring-1 ring-primary/40',
             dirty.has(key) && !error && 'border-primary/50',
             error && 'border-negative bg-negative/10',
@@ -478,27 +544,7 @@ export function BalancesGrid(props: BalancesGridProps) {
           onValueChange={(text) => onText(key, text)}
           onPasteReject={(message) => onPasteReject(key, message)}
           onBlur={() => onCommit(item.position_id!, field)}
-          onKeyDown={(e) => {
-            if (!isNavKey(e.key)) return
-            const el = e.currentTarget
-            if (e.key === 'ArrowLeft' && !(el.selectionStart === 0 && el.selectionEnd === 0)) return
-            if (e.key === 'ArrowRight' && !(el.selectionStart === el.value.length && el.selectionEnd === el.value.length)) return
-            const target = nextCell(navRows, { row: rowIndex, col: COL[field] }, e.key, e.shiftKey)
-            if (target) {
-              e.preventDefault()
-              focusCell(target)
-            } else if (e.key === 'ArrowRight') {
-              // Past the last cell of the row: the row's Invest toggle, else its remove button (so both work from the keyboard).
-              const btn = rootRef.current?.querySelector<HTMLElement>(`[data-invest="${rowIndex}"]:not(:disabled), [data-edit="${rowIndex}"], [data-remove="${rowIndex}"]`)
-              if (btn) {
-                e.preventDefault()
-                btn.focus()
-              }
-            } else if (e.key === 'Enter') {
-              e.preventDefault()
-              el.blur()
-            }
-          }}
+          onKeyDown={(e) => navigate(e, rowIndex, COL[field])}
         />
         {notes[key] && <span className="mt-0.5 block text-xs text-muted-foreground">{notes[key]}</span>}
       </>
@@ -521,6 +567,8 @@ export function BalancesGrid(props: BalancesGridProps) {
       {groups.map((g) => {
         const columns = g.columns
         const total = classTotals.get(g.cls)
+        // Receivables only: the full amount owed, shown when the server's (expected) total is less than it.
+        const owed = g.cls === 'receivable' ? decimalSum(g.rows.map(owedBase)) : undefined
         return (
           <section key={g.cls} aria-label={ASSET_CLASS_LABEL[g.cls]} className="mb-6 last:mb-0">
             <table className={cn('w-full table-fixed border-separate border-spacing-0', TABLE_TEXT)} aria-label={`${ASSET_CLASS_LABEL[g.cls]} balances`}>
@@ -536,10 +584,17 @@ export function BalancesGrid(props: BalancesGridProps) {
                 {!hideSectionBar && (
                 <tr>
                   <td colSpan={columns.length - 5} className="sticky top-0 z-20 h-11 bg-card p-0">
-                    <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold">
-                      <span className="size-3 shrink-0 rounded-sm" style={{ background: assetClassColor(g.cls) }} aria-hidden />
-                      {ASSET_CLASS_LABEL[g.cls]}
-                    </h3>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold">
+                        <span className="size-3 shrink-0 rounded-sm" style={{ background: assetClassColor(g.cls) }} aria-hidden />
+                        {ASSET_CLASS_LABEL[g.cls]}
+                      </h3>
+                      {total && owed && compareDecimal(total, owed) < 0 && (
+                        <span data-testid="owed-total" className="num text-sm whitespace-nowrap text-muted-foreground">
+                          {formatMoney(owed, 'RUB', { digits: 0 })} owed
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td colSpan={2} className="sticky top-0 z-20 h-11 bg-card p-0 pr-2 text-right">
                     {total && (
@@ -559,7 +614,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                         key={c}
                         scope="col"
                         aria-sort={active ? (g.sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
-                        title={c === 'invest' ? 'Counts towards the investment portfolio' : c === 'rub' || c === 'change' ? 'Compared in RUB' : ['balance', 'value', 'last'].includes(c) ? "Compared in the row's currency" : undefined}
+                        title={c === 'invest' ? 'Counts towards the investment portfolio' : c === 'return' ? RETURN_PCT_HINT : c === 'rub' || c === 'change' ? 'Compared in RUB' : ['balance', 'value', 'last'].includes(c) ? "Compared in the row's currency" : undefined}
                         className={cn(HEAD, hideSectionBar ? 'top-0' : 'top-11', RIGHT.includes(c) && 'text-right', (c === 'invest' || c === 'edit') && 'px-0 text-center')}
                       >
                         {c === 'remove' || c === 'edit' ? (
@@ -591,6 +646,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                   const before = item.position_id !== null ? previous?.get(item.position_id) : undefined
                   const priced = isPriced(item)
                   const rowError = item.position_id !== null ? rowErrors[item.position_id] : undefined
+                  const returnError = item.position_id !== null ? errors[cellKey(item.position_id, 'return')] : undefined
                   const position = item.position_id !== null ? meta?.positions.get(item.position_id) : undefined
                   const instrument = position && priced && position.instrument_id != null ? meta?.instruments.get(position.instrument_id) : undefined
                   const owner = position && meta ? currencyOwner(position, meta.instruments) : undefined
@@ -644,6 +700,11 @@ export function BalancesGrid(props: BalancesGridProps) {
                         {rowError && (
                           <p role="alert" className="mt-1 text-xs text-negative">
                             {rowError}
+                          </p>
+                        )}
+                        {returnError && (
+                          <p id={returnErrorId(item.position_id!)} role="alert" className="mt-1 text-xs text-negative">
+                            {returnError}
                           </p>
                         )}
                         {rowIssues.length > 0 && (
@@ -719,6 +780,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                           {!columns.includes('last') && <LastWeekLine before={before} priced={false} />}
                         </>
                       ),
+                    return: () => (priced ? NONE : renderReturn(item, ri)),
                     qty: () => (priced && item.position_id !== null ? renderInput(item, ri, 'qty', item.qty ?? '0') : NONE),
                     price: () =>
                       priced && item.position_id !== null ? (
@@ -758,7 +820,14 @@ export function BalancesGrid(props: BalancesGridProps) {
                     ),
                     change: () => <ChangeCell item={item} before={before} hasPrevious={hasPrevious} />,
                     rub: () => (
-                      <span className={cn('num', LEVEL, 'font-medium', isNegative(item.value_base) && 'text-negative')}>{formatMoney(item.value_base, 'RUB', { digits: 0 })}</span>
+                      <>
+                        <span className={cn('num', LEVEL, 'font-medium', isNegative(item.value_base) && 'text-negative')}>{formatMoney(item.value_base, 'RUB', { digits: 0 })}</span>
+                        {item.return_pct < 100 && (
+                          <span className="num block whitespace-nowrap text-xs text-muted-foreground" data-testid="owed-line">
+                            of {formatMoney(owedBase(item), 'RUB', { digits: 0 })}
+                          </span>
+                        )}
+                      </>
                     ),
                     invest: () => {
                       if (item.position_id === null) return null
@@ -849,7 +918,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                   return (
                     <tr
                       key={item.id}
-                      className={cn('group relative', !(largeChange && problems.length === 0 && !rowError) && 'hover:bg-muted/40 focus-within:bg-muted/40', problems.length > 0 || rowError ? 'bg-negative/10' : largeChange && LARGE_CHANGE_ROW)}
+                      className={cn('group relative', !(largeChange && problems.length === 0 && !rowError && !returnError) && 'hover:bg-muted/40 focus-within:bg-muted/40', problems.length > 0 || rowError || returnError ? 'bg-negative/10' : largeChange && LARGE_CHANGE_ROW)}
                     >
                       {columns.map((c) => (
                         <td

@@ -19,6 +19,7 @@ function item(id: number, name: string, asset_class: Item['asset_class'], extra:
     fx_rate: '1.00000000',
     value_ccy: '1000.0000',
     value_base: '1000.0000',
+    return_pct: 100,
     in_invest_portfolio: false,
     price_origin: null,
     price_date: null,
@@ -78,7 +79,7 @@ describe('BalancesGrid sections per asset class', () => {
     expect(headersOf('Bank accounts')).toEqual(['Name', 'Bank', ...money])
     expect(headersOf('Deposits')).toEqual(['Name', 'Matures', 'Bank', ...money])
     expect(headersOf('Cash')).toEqual(['Name', ...money])
-    expect(headersOf('Receivables')).toEqual(['Name', 'Counterparty', ...money])
+    expect(headersOf('Receivables')).toEqual(['Name', 'Counterparty', 'Currency', 'Balance', 'Return %', 'Last week', 'Change', 'In RUB', 'Invest'])
     expect(headersOf('Liabilities')).toEqual(['Name', 'Counterparty', ...money])
     expect(headersOf('Shares')).toEqual(['Name', 'Ticker', 'Bank', ...qtyPrice])
     expect(headersOf('Bonds')).toEqual(['Name', 'Ticker', 'Matures', 'Bank', ...qtyPrice])

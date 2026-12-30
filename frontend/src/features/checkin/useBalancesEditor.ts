@@ -6,6 +6,7 @@ import { PRICED_CLASSES } from '@/lib/labels'
 import { compareDecimal, formatMoney } from '@/lib/money'
 import { parseAmountInput } from '@/lib/expression'
 import { parseField, type FieldKind } from '@/lib/numberInput'
+import { RETURN_PCT_ERROR, parseReturnPct } from '@/lib/returnPct'
 import { cellKey, type CellField } from './cells'
 
 type Item = components['schemas']['SnapshotItemRead']
@@ -88,6 +89,9 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
   const itemsRef = useRef(items)
   const classOfRef = useRef(classOf)
   const committed = useRef(new Map<string, Committed>())
+  /** Return % values on their way to the server, by cell key. */
+  const returns = useRef(new Map<string, { value: number; text: string }>())
+  const failedReturns = useRef(new Set<string>()) // cell errors from a failed save (they clear on blur)
   const pending = useRef(new Set<number>())
   const inFlight = useRef(0)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -336,6 +340,7 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
 
   const clearRow = (positionId: number) => {
     pending.current.delete(positionId)
+    returns.current.delete(cellKey(positionId, 'return'))
     const prefix = `${positionId}:`
     for (const k of [...committed.current.keys()]) if (k.startsWith(prefix)) committed.current.delete(k)
     const drop = (k: string) => k.startsWith(prefix)
@@ -398,6 +403,82 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
       }),
     [mutate, qc, snapshotId, flushTyped],
   )
+
+  /** Forgets what was typed into a Return % cell, so it shows the saved value. */
+  const dropReturnText = useCallback((key: string) => {
+    setTexts(without(textsRef.current, (k) => k === key))
+    setErrors(without(errorsRef.current, (k) => k === key))
+    const next = new Set(dirtyRef.current)
+    next.delete(key)
+    setDirty(next)
+  }, [])
+
+  /**
+   * Commits a Return % cell (blur or Enter). It is a PATCH of the position, not a row of the draft, so it goes through
+   * `runChange`: typed balances first, then the PATCH, then the draft reloads. The cell stays dirty until then, which holds
+   * back finalizing and leaving the page like an unsaved balance. Compared with the queued value, else with the ROW's: a
+   * reopened week's row may differ from the position, and sending the position's value again is what updates the row.
+   */
+  const commitReturn = useCallback(
+    (positionId: number) => {
+      const key = cellKey(positionId, 'return')
+      const text = textsRef.current[key]
+      if (text === undefined) {
+        if (failedReturns.current.delete(key)) setErrors(without(errorsRef.current, (k) => k === key))
+        return
+      }
+      const item = itemsRef.current.find((i) => i.position_id === positionId)
+      if (!item) return
+      failedReturns.current.delete(key)
+      const value = parseReturnPct(text)
+      if (value === null) {
+        setErrors({ ...errorsRef.current, [key]: RETURN_PCT_ERROR })
+        setDirty(new Set(dirtyRef.current).add(key))
+        return
+      }
+      const queued = returns.current.get(key)
+      if (value === (queued?.value ?? item.return_pct)) {
+        if (queued) returns.current.set(key, { value, text })
+        else dropReturnText(key)
+        return
+      }
+      returns.current.set(key, { value, text })
+      setDirty(new Set(dirtyRef.current).add(key))
+      const name = item.position_name ?? `Position ${positionId}`
+      const reloadFailed = `The return % of ${name} was saved, but the week could not be reloaded`
+      let failure = reloadFailed
+      void runChange(async () => {
+        try {
+          await updatePosition(positionId, { return_pct: value })
+        } catch (e) {
+          failure = `Could not change the return % of ${name}: ${errorText(e)}`
+          throw new Error(failure)
+        }
+      }, reloadFailed).then((ok) => {
+        const latest = returns.current.get(key)
+        // A newer value is queued behind this one (or the row is gone): that save settles the cell.
+        if (latest?.value !== value) return
+        returns.current.delete(key)
+        if (textsRef.current[key] !== latest.text) return // typed again meanwhile: the next blur decides
+        dropReturnText(key)
+        if (!ok) {
+          failedReturns.current.add(key)
+          setErrors({ ...errorsRef.current, [key]: failure })
+        }
+      })
+    },
+    [runChange, dropReturnText],
+  )
+
+  /** Escape in a Return % cell: back to the value being saved, else the saved one. */
+  const revertReturn = useCallback((positionId: number) => {
+    const key = cellKey(positionId, 'return')
+    const queued = returns.current.get(key)
+    failedReturns.current.delete(key)
+    if (!queued) return dropReturnText(key)
+    setTexts({ ...textsRef.current, [key]: queued.text })
+    setErrors(without(errorsRef.current, (k) => k === key))
+  }, [dropReturnText])
 
   /**
    * Runs a price refresh in the queue: what is typed is saved first (so a typed price is "manual" and the refresh leaves it
@@ -604,6 +685,7 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
           const result = await fn()
           // Everything is gone with the draft: no queued row, no failed-save status to trip the leave dialog.
           pending.current.clear()
+          returns.current.clear()
           setStatus({ phase: 'idle' })
           setTexts({})
           setErrors({})
@@ -666,6 +748,8 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
     isUnsaved,
     onText,
     onCommit,
+    commitReturn,
+    revertReturn,
     saveNow,
     removeItem,
     archiveRow,

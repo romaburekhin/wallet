@@ -6,7 +6,7 @@ type Detail = components['schemas']['SnapshotDetail']
 type ItemRead = Detail['items'][number]
 
 const item = (asset_class: string, ccy: string, value_ccy: string, value_base: string): ItemRead =>
-  ({ id: 1, position_id: null, position_name: null, asset_class, qty: null, price: null, ccy, fx_rate: '1', value_ccy, value_base, reason: 'manual' }) as unknown as ItemRead
+  ({ id: 1, position_id: null, position_name: null, asset_class, qty: null, price: null, ccy, fx_rate: '1', value_ccy, value_base, return_pct: 100, reason: 'manual' }) as unknown as ItemRead
 
 // RUB cash, RSD cash and an RSD liability, plus a CAD debit card overdraft (-200 CAD) next to 20 CAD of cash.
 const ITEMS = [

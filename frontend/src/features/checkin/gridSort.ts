@@ -1,9 +1,9 @@
 import type { components } from '@/api/schema'
-import { compareDecimal, decimalAbs, decimalMul, decimalSub, divideDecimal, isZero, percentOf } from '@/lib/money'
+import { compareDecimal, decimalAbs, decimalMul, decimalSub, isZero, percentOf } from '@/lib/money'
 
 type Item = components['schemas']['SnapshotItemRead']
 
-export type SortKey = 'name' | 'counterparty' | 'ticker' | 'matures' | 'bank' | 'ccy' | 'balance' | 'qty' | 'price' | 'value' | 'last' | 'change' | 'rub'
+export type SortKey = 'name' | 'counterparty' | 'ticker' | 'matures' | 'bank' | 'ccy' | 'balance' | 'return' | 'qty' | 'price' | 'value' | 'last' | 'change' | 'rub'
 export type SortDir = 'asc' | 'desc'
 export interface Sort {
   key: SortKey
@@ -13,7 +13,7 @@ export interface Sort {
 /** Every block starts sorted by bank, then name. */
 export const DEFAULT_SORT: Sort = { key: 'bank', dir: 'asc' }
 
-const SORT_KEYS: SortKey[] = ['name', 'counterparty', 'ticker', 'matures', 'bank', 'ccy', 'balance', 'qty', 'price', 'value', 'last', 'change', 'rub']
+const SORT_KEYS: SortKey[] = ['name', 'counterparty', 'ticker', 'matures', 'bank', 'ccy', 'balance', 'return', 'qty', 'price', 'value', 'last', 'change', 'rub']
 const storageKey = (id: string) => `wallet.checkin.sort.${id}`
 
 /** The block's remembered sort, or the default when nothing valid is stored or storage is unavailable. */
@@ -68,15 +68,12 @@ export function changeOf(item: Item, before: Item | undefined, hasPrevious: bool
 }
 
 /**
- * The row's change in its own currency, converted to RUB at this week's rate (value_base / value_ccy, or last week's when
- * the balance is now zero). The sort key for Change: rows in different currencies compare in RUB, and an FX move alone
- * never turns a shown -¥47 into a RUB gain.
+ * The row's change in its own currency, converted to RUB at this week's rate. The sort key for Change: rows in different
+ * currencies compare in RUB, and an FX move alone never turns a shown -¥47 into a RUB gain. It uses `fx_rate`, not
+ * value_base / value_ccy: value_base of a receivable counts only its return share, which can be zero.
  */
-export function changeInBase(item: Item, before: Item, delta: string): string {
-  if (isZero(delta)) return '0'
-  const [base, ccy] = isZero(item.value_ccy) ? [before.value_base, before.value_ccy] : [item.value_base, item.value_ccy]
-  if (isZero(ccy)) return '0'
-  return decimalMul(delta, divideDecimal(base, ccy, 10))
+export function changeInBase(item: Item, delta: string): string {
+  return isZero(delta) ? '0' : decimalMul(delta, item.fx_rate)
 }
 
 export type ChangedField = 'qty' | 'price' | 'value'
@@ -107,6 +104,7 @@ export interface SortRow {
   bank: string
   ccy: string
   balance: string | null
+  return: string | null
   qty: string | null
   price: string | null
   value: string | null

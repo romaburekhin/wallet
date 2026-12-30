@@ -19,6 +19,7 @@ const item = (id: number, name: string, value_base: string): Item => ({
   value_ccy: value_base,
   value_base,
   in_invest_portfolio: false,
+  return_pct: 100,
   price_origin: null,
   price_date: null,
 })
