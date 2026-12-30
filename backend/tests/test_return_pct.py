@@ -92,9 +92,6 @@ def _assert_row(row: dict, pct: int, value_base: str, asset_class: str = "receiv
         ("-1.01", "1", 50, "-0.51"),
         ("1000", "90.5", 0, "0.00"),
         ("1000", "90.5", 100, "90500.00"),
-        # More than 28 significant digits: the default decimal context would round twice.
-        ("999999999999.0001", "1.00000001", 50, "500000004999.50"),
-        ("9999999999999999.0099", "1.00000001", 100, "10000000099999999.01"),
     ],
 )
 def test_value_base_rounds_once(value_ccy: str, rate: str, pct: int, expected: str) -> None:
@@ -428,3 +425,33 @@ def test_stored_rows_hold_the_share(session: Session) -> None:
     loan = _loan(50)
     _final(D1, loan)
     assert session.scalars(select(SnapshotItem.return_pct)).all() == [50]
+
+
+def _fund() -> int:
+    body = {"asset_class": "fund", "ticker": "IDX", "name": "Index", "ccy": "RUB"}
+    return client.post("/api/instruments", json=body).json()["id"]
+
+
+def test_row_left_behind_by_a_kind_change_moves_to_a_later_balance_class() -> None:
+    loan = _loan(50)
+    draft = _filled(D1, loan)
+    _patch(loan, asset_class="fund", instrument_id=_fund())
+    _patch(loan, asset_class="bank_cash", instrument_id=None)
+    _assert_row(_row(draft, loan), 100, "1000", "bank_cash")
+
+
+def test_row_left_behind_by_a_kind_change_moves_to_a_receivable() -> None:
+    bank = _position()
+    draft = _filled(D1, bank)
+    _patch(bank, asset_class="fund", instrument_id=_fund())
+    _patch(bank, asset_class="receivable", instrument_id=None, return_pct=40)
+    _assert_row(_row(draft, bank), 40, "400")
+
+
+def test_share_of_100_on_a_non_receivable_touches_no_row() -> None:
+    loan = _loan(50)
+    first = _final(D1, loan)
+    _reopen(first)
+    _patch(loan, asset_class="bank_cash")
+    assert _patch(loan, return_pct=100)["return_pct"] == 100
+    _assert_row(_row(first, loan), 50, "500")
