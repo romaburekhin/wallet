@@ -1281,9 +1281,9 @@ export interface components {
          *     `deposit` (the same on create). Reclassifying a deposit to another class clears its date.
          *
          *     `return_pct`: 422 for anything but 100 when the resulting class is not `receivable` (the same
-         *     on create), and for null. Whenever it is sent, the open draft's row takes it and is revalued,
-         *     a reopened week included; final weeks keep theirs. Reclassifying a receivable to another
-         *     class sets it back to 100.
+         *     on create), and for null. Whenever it is sent for a receivable, the open draft's row takes it
+         *     and is revalued, a reopened week included; final weeks keep theirs. Reclassifying a
+         *     receivable to another class sets it back to 100.
          */
         PositionUpdate: {
             /** Name */
