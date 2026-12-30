@@ -28,7 +28,7 @@ const value = (label: string) => (screen.getByLabelText(label) as HTMLInputEleme
 /** Opens "Create a new instrument" for the class and types a ticker. */
 async function newInstrument(ticker: string, ccy?: string) {
   const instrument = await screen.findByLabelText('Instrument')
-  await waitFor(() => expect(screen.getAllByRole('option', { name: /,/ }).length).toBeGreaterThan(0))
+  await waitFor(() => expect(screen.getAllByRole('option', { name: /,|Index fund/ }).length).toBeGreaterThan(0))
   fireEvent.change(instrument, { target: { value: 'new' } })
   if (ccy) await waitFor(() => expect(screen.getByRole('option', { name: ccy })).toBeTruthy())
   if (ccy) type('Currency', ccy)

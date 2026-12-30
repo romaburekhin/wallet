@@ -170,6 +170,9 @@ function initial(p: Position | undefined, defaultClass: AssetClass = 'bank_cash'
   }
 }
 
+/** "ticker, name" in the instrument list; the ticker alone when the name only repeats it. */
+const instrumentOption = (i: Instrument) => (i.name.trim().toLowerCase() === i.ticker.trim().toLowerCase() ? i.ticker : `${i.ticker}, ${i.name}`)
+
 const orNull = (s: string) => (s.trim() === '' ? null : s.trim())
 
 /** What the external id is for each source: the name the person looks it up under. */
@@ -611,7 +614,7 @@ function FormBody({
                 <option value="">None yet</option>
                 {(instruments.data ?? []).map((i) => (
                   <option key={i.id} value={i.id}>
-                    {i.ticker}, {i.name}
+                    {instrumentOption(i)}
                   </option>
                 ))}
                 <option value={NEW_INSTRUMENT}>Create a new instrument…</option>
