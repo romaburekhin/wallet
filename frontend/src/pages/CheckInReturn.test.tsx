@@ -171,7 +171,7 @@ describe('Return % on the receivables table', () => {
     await failedSave('10')
     fireEvent.keyDown(cell(), { key: 'Escape' })
     expect(cell().value).toBe('80')
-    expect(within(row()).queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/Could not change the return %/)).toBeNull() // the row's error and the status line
     const patch = vi.spyOn(mockApi, 'updatePosition')
     patch.mockClear()
     fireEvent.blur(cell())
@@ -221,7 +221,7 @@ describe('Return % on the receivables table', () => {
     commit('50')
     await waitFor(() => expect(rowError()).toBe(FAILED))
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
-    expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('Could not save: Disk full'))).toBe(true)
+    expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('Could not save: Disk full. Could not change the return %'))).toBe(true)
   })
 
   it('settles the cell by the request, not by the value: 50, 60, 50 with the last one failing', async () => {

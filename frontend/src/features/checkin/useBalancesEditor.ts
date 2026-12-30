@@ -376,8 +376,9 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
           finishOk()
           return true
         } catch (e) {
-          // Typed rows that are still unsaved keep their own error (and "Try again"), not this change's.
-          if (saveError.current && (pending.current.size > 0 || Object.keys(rowErrorsRef.current).length > 0)) setStatus(saveError.current)
+          // Typed rows that are still unsaved keep their error and "Try again"; this change's error is named with it.
+          const held = pending.current.size > 0 || Object.keys(rowErrorsRef.current).length > 0 ? saveError.current : null
+          if (held?.phase === 'error') setStatus({ ...held, message: `${held.message}. ${errorText(e)}` })
           else setStatus({ phase: 'error', message: errorText(e), retryable: false })
           return false
         } finally {
@@ -499,6 +500,10 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
         return
       }
       dropReturnText(key)
+      // The failure was given up on: with nothing else unsaved, its message goes too.
+      if (unsure.current.has(key) && dirtyRef.current.size === 0 && pending.current.size === 0) {
+        setStatus((s) => (s.phase === 'error' && !s.retryable ? { phase: 'idle' } : s))
+      }
     },
     [dropReturnText],
   )
