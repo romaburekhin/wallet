@@ -365,7 +365,7 @@ def _refresh_row(
     if item.qty is None:
         return report(PriceRefreshStatus.FAILED, "The row has no quantity")
     value_ccy = value_ccy_of(qty=item.qty, price=price)
-    value_base = value_base_of(value_ccy, item.fx_rate)
+    value_base = value_base_of(value_ccy, item.fx_rate, item.return_pct)
     if abs(value_ccy) >= _MAX_VALUE or abs(value_base) >= _MAX_VALUE:
         return report(PriceRefreshStatus.FAILED, "The refreshed value is too large")
 

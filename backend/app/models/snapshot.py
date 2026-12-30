@@ -11,6 +11,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Numeric,
+    SmallInteger,
     String,
     UniqueConstraint,
     func,
@@ -65,6 +66,11 @@ class SnapshotItem(Base):
         CheckConstraint(
             "asset_class <> 'liability' OR value_ccy <= 0", name="liability_not_positive"
         ),
+        CheckConstraint("return_pct BETWEEN 0 AND 100", name="return_pct_range"),
+        CheckConstraint(
+            "asset_class = 'receivable' OR return_pct = 100",
+            name="return_pct_only_on_receivables",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -79,6 +85,8 @@ class SnapshotItem(Base):
     fx_rate: Mapped[Decimal] = mapped_column(Numeric(20, 8))
     value_ccy: Mapped[Decimal] = mapped_column(Numeric(20, 4))
     value_base: Mapped[Decimal] = mapped_column(Numeric(20, 4))
+    # The counted share of a receivable, frozen per week; 100 for every other class.
+    return_pct: Mapped[int] = mapped_column(SmallInteger, server_default=text("100"), default=100)
     # Frozen per week: copied from the position when the row is written, so toggling the
     # position later does not rewrite past weeks. Always false for legacy per-class rows.
     in_invest_portfolio: Mapped[bool] = mapped_column(

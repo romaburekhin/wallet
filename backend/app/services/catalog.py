@@ -19,7 +19,7 @@ from app.schemas.instrument import InstrumentCreate, InstrumentUpdate
 from app.schemas.position import PositionCreate, PositionUpdate
 from app.services.bond_dates import drop_foreign_dates
 from app.services.errors import Conflict, NotFound, ValidationFailed
-from app.services.revalue import revalue_draft_rows
+from app.services.revalue import revalue_draft_rows, set_row_share
 
 SECURITY_CLASSES = frozenset(
     {AssetClass.SHARE, AssetClass.BOND, AssetClass.FUND, AssetClass.CRYPTO}
@@ -199,12 +199,15 @@ def _validate_position(session: Session, position: Position) -> None:
 
 
 _MATURITY_NOT_DEPOSIT = "Only deposits have a maturity date"
+_SHARE_NOT_RECEIVABLE = "Only receivables have a chance of return below 100"
 
 
 def create_position(session: Session, payload: PositionCreate) -> Position:
     _require_currency(session, payload.ccy)
     if payload.asset_class != AssetClass.DEPOSIT and payload.maturity_date is not None:
         raise ValidationFailed(_MATURITY_NOT_DEPOSIT)
+    if payload.asset_class != AssetClass.RECEIVABLE and payload.return_pct != 100:
+        raise ValidationFailed(_SHARE_NOT_RECEIVABLE)
     data = payload.model_dump()
     if payload.in_invest_portfolio is None:
         data["in_invest_portfolio"] = default_in_invest_portfolio(payload.asset_class, payload.ccy)
@@ -223,10 +226,11 @@ def create_position(session: Session, payload: PositionCreate) -> Position:
 def _sync_checkin_draft_item(session: Session, position: Position, old_class: AssetClass) -> None:
     """After a reclassification, move the check-in draft's row to the new class when that is
     safe: same class kind (balance <-> balance or security <-> security) and the liability sign
-    rule still holds. Reopened snapshots and past snapshots keep their classes; otherwise the
-    next upsert re-validates the row."""
+    rule still holds. A row that moves takes the position's return share (100 unless it is now a
+    receivable) and is revalued. Reopened snapshots and past snapshots keep their classes and
+    shares; otherwise the next upsert re-validates the row."""
     new_class = position.asset_class
-    if new_class == old_class or (new_class in SECURITY_CLASSES) != (old_class in SECURITY_CLASSES):
+    if new_class == old_class:
         return
     has_revision = select(SnapshotRevision.id).where(SnapshotRevision.snapshot_id == Snapshot.id)
     item = session.scalar(
@@ -240,9 +244,16 @@ def _sync_checkin_draft_item(session: Session, position: Position, old_class: As
     )
     if item is None:
         return
+    if item.asset_class == new_class == AssetClass.RECEIVABLE:
+        # The row stayed a receivable through an earlier change and follows the position again.
+        set_row_share(session, item, position.return_pct)
+        return
+    if (new_class in SECURITY_CLASSES) != (old_class in SECURITY_CLASSES):
+        return
     if new_class == AssetClass.LIABILITY and item.value_ccy > 0:
         return
     item.asset_class = new_class
+    set_row_share(session, item, position.return_pct)
 
 
 def _sync_checkin_draft_flag(session: Session, position: Position) -> None:
@@ -258,10 +269,26 @@ def _sync_checkin_draft_flag(session: Session, position: Position) -> None:
         item.in_invest_portfolio = position.in_invest_portfolio
 
 
+def _sync_draft_share(session: Session, position: Position) -> None:
+    """Write the position's return share to its receivable row in the open draft, a reopened
+    week included. Final weeks keep theirs."""
+    item = session.scalar(
+        select(SnapshotItem)
+        .join(Snapshot, Snapshot.id == SnapshotItem.snapshot_id)
+        .where(
+            Snapshot.status == SnapshotStatus.DRAFT,
+            SnapshotItem.position_id == position.id,
+            SnapshotItem.asset_class == AssetClass.RECEIVABLE,
+        )
+    )
+    if item is not None:
+        set_row_share(session, item, position.return_pct)
+
+
 def update_position(session: Session, position_id: int, payload: PositionUpdate) -> Position:
     position = get_position(session, position_id)
     changes = payload.model_dump(exclude_unset=True)
-    for field in ("name", "is_active", "in_invest_portfolio"):
+    for field in ("name", "is_active", "in_invest_portfolio", "return_pct"):
         if field in changes and changes[field] is None:
             raise ValidationFailed(f"{field} cannot be null")
     if "ccy" in changes:
@@ -272,6 +299,14 @@ def update_position(session: Session, position_id: int, payload: PositionUpdate)
         if changes.get("maturity_date") is not None:
             raise ValidationFailed(_MATURITY_NOT_DEPOSIT)
         changes["maturity_date"] = None  # a reclassified deposit loses its date
+    write_share = "return_pct" in changes
+    if changes.get("asset_class", position.asset_class) != AssetClass.RECEIVABLE:
+        if changes.get("return_pct", 100) != 100:
+            raise ValidationFailed(_SHARE_NOT_RECEIVABLE)
+        changes["return_pct"] = 100  # a reclassified receivable counts in full again
+        # The 100 sent along with leaving `receivable` describes the new class: a row that
+        # stays a receivable (other kind, liability sign, reopened week) keeps its share.
+        write_share = write_share and position.asset_class != AssetClass.RECEIVABLE
     old_class = position.asset_class
     old_ccy = position.ccy
     for field, value in changes.items():
@@ -292,6 +327,8 @@ def update_position(session: Session, position_id: int, payload: PositionUpdate)
                 )
         _validate_position(session, position)
         _sync_checkin_draft_item(session, position, old_class)
+        if write_share:
+            _sync_draft_share(session, position)
         if "in_invest_portfolio" in changes:
             _sync_checkin_draft_flag(session, position)
         if position.ccy != old_ccy:

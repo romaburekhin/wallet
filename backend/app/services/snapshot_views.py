@@ -107,6 +107,7 @@ def get_detail(session: Session, snapshot_id: int) -> SnapshotDetail:
                 fx_rate=item.fx_rate,
                 value_ccy=item.value_ccy,
                 value_base=item.value_base,
+                return_pct=item.return_pct,
                 in_invest_portfolio=item.in_invest_portfolio,
                 price_origin=item.price_origin,
                 price_date=item.price_date,

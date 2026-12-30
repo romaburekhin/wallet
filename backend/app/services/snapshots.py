@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Protocol
 
 from app.schemas.enums import AssetClass
+from app.services.valuation import quantize_money
 
 
 class ItemLike(Protocol):
@@ -14,6 +15,7 @@ class ItemLike(Protocol):
     ccy: str
     value_ccy: Decimal
     value_base: Decimal
+    return_pct: int
 
 
 @dataclass(frozen=True)
@@ -58,10 +60,11 @@ def breakdown_by_asset_class(items: Iterable[ItemLike]) -> list[AssetClassTotal]
 
 
 def breakdown_by_currency(items: Iterable[ItemLike]) -> list[CurrencyTotal]:
-    """One row per currency present, sorted by code."""
+    """One row per currency present, sorted by code. value_ccy counts each row's return share,
+    like value_base does."""
     in_ccy: dict[str, Decimal] = defaultdict(Decimal)
     in_base: dict[str, Decimal] = defaultdict(Decimal)
     for item in items:
-        in_ccy[item.ccy] += item.value_ccy
+        in_ccy[item.ccy] += item.value_ccy * item.return_pct / 100
         in_base[item.ccy] += item.value_base
-    return [CurrencyTotal(ccy, in_ccy[ccy], in_base[ccy]) for ccy in sorted(in_ccy)]
+    return [CurrencyTotal(ccy, quantize_money(in_ccy[ccy]), in_base[ccy]) for ccy in sorted(in_ccy)]

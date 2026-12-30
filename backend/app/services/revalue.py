@@ -26,6 +26,15 @@ def open_checkin_draft(session: Session) -> Snapshot | None:
     )
 
 
+def set_row_share(session: Session, item: SnapshotItem, return_pct: int) -> None:
+    """Give a draft row a new return share and revalue it at the row's own rate."""
+    value_base = value_base_of(item.value_ccy, item.fx_rate, return_pct)
+    if abs(value_base) >= _MAX_VALUE:
+        raise ValidationFailed("Value is too large with this chance of return")
+    item.return_pct = return_pct
+    item.value_base = value_base
+
+
 def revalue_draft_rows(session: Session, positions: Collection[Position]) -> None:
     """Switch the draft rows of `positions` to each position's (already changed) currency.
 
@@ -63,7 +72,7 @@ def revalue_draft_rows(session: Session, positions: Collection[Position]) -> Non
         if ccy == item.ccy:
             continue
         fx_rate = require_rate(rates, ccy, draft.date, base_ccy)
-        value_base = value_base_of(item.value_ccy, fx_rate)
+        value_base = value_base_of(item.value_ccy, fx_rate, item.return_pct)
         if abs(value_base) >= _MAX_VALUE:
             raise ValidationFailed(f"Value is too large in {base_ccy} at the {ccy} rate")
         item.ccy = ccy

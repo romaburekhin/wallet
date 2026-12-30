@@ -824,7 +824,8 @@ def import_workbook(session: Session, path: Path, *, reset: bool = False) -> Imp
                     ccy=row.ccy,
                     fx_rate=fx_rate,
                     value_ccy=value_ccy,
-                    value_base=value_base_of(value_ccy, fx_rate),
+                    value_base=value_base_of(value_ccy, fx_rate, row.return_pct),
+                    return_pct=row.return_pct,
                     in_invest_portfolio=parsed_position.in_invest_portfolio,
                     # Prices from the sheet were typed by hand (same as the migration's backfill).
                     price_origin=PriceOrigin.MANUAL if parsed_position.price is not None else None,
