@@ -20,12 +20,19 @@ const NAME = 'Loan to Alex' // position 8, a receivable at 80% in the mock data
 
 function renderApp(step = 'debts') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } })
-  const router = createMemoryRouter([{ path: 'check-in', element: <CheckInPage /> }], { initialEntries: [`/check-in?step=${step}`] })
+  const router = createMemoryRouter(
+    [
+      { path: 'check-in', element: <CheckInPage /> },
+      { path: 'history', element: <p>History page</p> },
+    ],
+    { initialEntries: [`/check-in?step=${step}`] },
+  )
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
+  return router
 }
 
 const cell = () => screen.getByLabelText(`${NAME}: return %`) as HTMLInputElement
@@ -44,8 +51,9 @@ const commit = (value: string) => {
 async function open() {
   const created = await mockApi.createSnapshot({ date: '2026-11-21' })
   await mockApi.upsertItems(created.id, [{ position_id: 8, value_ccy: '200000' }])
-  renderApp()
+  const router = renderApp()
   await screen.findByLabelText(`${NAME}: return %`)
+  return router
 }
 
 describe('Return % on the receivables table', () => {
@@ -118,13 +126,121 @@ describe('Return % on the receivables table', () => {
     expect(patch).not.toHaveBeenCalled()
   })
 
-  it('shows the error of a failed save and keeps the stored value', async () => {
+  const serverError = () => new ApiError(500, { detail: 'Server said no' })
+  const rowError = () => within(row()).getByRole('alert').textContent
+  const FAILED = 'Could not change the return % of Loan to Alex: Server said no'
+
+  /** Commits `value` with the PATCH failing, and waits for the error on the row. */
+  async function failedSave(value: string) {
+    vi.spyOn(mockApi, 'updatePosition').mockRejectedValueOnce(serverError())
+    commit(value)
+    await waitFor(() => expect(rowError()).toBe(FAILED))
+  }
+
+  it('keeps the typed value of a failed save, and holds back finalizing', async () => {
     await open()
-    vi.spyOn(mockApi, 'updatePosition').mockRejectedValueOnce(new ApiError(500, { detail: 'Server said no' }))
-    commit('10')
-    await waitFor(() => expect(within(row()).getByRole('alert').textContent).toBe('Could not change the return % of Loan to Alex: Server said no'))
-    expect(cell().value).toBe('80')
+    await failedSave('10')
+    expect(cell().value).toBe('10')
+    expect(cell().getAttribute('aria-invalid')).toBe('true')
     expect((await position()).return_pct).toBe(80)
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }))
+    expect(((await screen.findByRole('button', { name: /Finalize/ })) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('holds navigation away after a failed save', async () => {
+    const router = await open()
+    await failedSave('10')
+    void router.navigate('/history')
+    expect(await screen.findByRole('dialog', { name: 'Leave with unsaved changes?' })).toBeTruthy()
+    expect(screen.queryByText('History page')).toBeNull()
+  })
+
+  it('retries a failed save when the cell is committed again', async () => {
+    await open()
+    await failedSave('10')
+    fireEvent.blur(cell())
+    await waitFor(async () => expect((await loan()).return_pct).toBe(10))
+    await waitFor(() => expect(within(row()).queryByRole('alert')).toBeNull())
+    expect(cell().value).toBe('10')
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }))
+    await waitFor(() => expect((screen.getByRole('button', { name: /Finalize/ }) as HTMLButtonElement).disabled).toBe(false))
+  })
+
+  it('gives a failed save up on Escape, and still sends the old value if it is typed afterwards', async () => {
+    await open()
+    await failedSave('10')
+    fireEvent.keyDown(cell(), { key: 'Escape' })
+    expect(cell().value).toBe('80')
+    expect(within(row()).queryByRole('alert')).toBeNull()
+    const patch = vi.spyOn(mockApi, 'updatePosition')
+    patch.mockClear()
+    fireEvent.blur(cell())
+    expect(patch).not.toHaveBeenCalled()
+    fireEvent.change(cell(), { target: { value: '8' } })
+    commit('80') // the request may have reached the server after all
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(8, { return_pct: 80 }))
+  })
+
+  const RELOAD_FAILED = /was saved, but the week could not be reloaded/
+
+  it('after a failed reload never shows the old number as saved, and sends it again when typed', async () => {
+    await open()
+    const reload = vi.spyOn(mockApi, 'snapshot').mockRejectedValue(serverError())
+    commit('10')
+    await waitFor(() => expect(rowError()).toMatch(RELOAD_FAILED))
+    expect(cell().value).toBe('10')
+    fireEvent.keyDown(cell(), { key: 'Escape' }) // the server has 10: the cached 80 must not come back
+    expect(cell().value).toBe('10')
+    expect(rowError()).toMatch(RELOAD_FAILED)
+    reload.mockRestore()
+    const patch = vi.spyOn(mockApi, 'updatePosition')
+    commit('80')
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(8, { return_pct: 80 }))
+    await waitFor(async () => expect((await loan()).return_pct).toBe(80))
+    await waitFor(() => expect(within(row()).queryByRole('alert')).toBeNull())
+    expect(cell().value).toBe('80')
+  })
+
+  it('fetches the week again after a failed reload, and Escape then shows the saved value', async () => {
+    await open()
+    vi.spyOn(mockApi, 'snapshot').mockRejectedValueOnce(serverError())
+    commit('10')
+    await waitFor(() => expect(rowError()).toMatch(RELOAD_FAILED))
+    await waitFor(() => expect(screen.getByTestId('group-total-receivable').textContent).toBe('₽20,000'))
+    fireEvent.keyDown(cell(), { key: 'Escape' })
+    expect(cell().value).toBe('10')
+    expect(within(row()).queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps "Try again" for a typed balance when the share save after it fails too', async () => {
+    await open()
+    vi.spyOn(mockApi, 'upsertItems').mockRejectedValue(new ApiError(500, { detail: 'Disk full' }))
+    vi.spyOn(mockApi, 'updatePosition').mockRejectedValueOnce(serverError())
+    fireEvent.change(balance(), { target: { value: '300000' } })
+    fireEvent.blur(balance())
+    commit('50')
+    await waitFor(() => expect(rowError()).toBe(FAILED))
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('Could not save: Disk full'))).toBe(true)
+  })
+
+  it('settles the cell by the request, not by the value: 50, 60, 50 with the last one failing', async () => {
+    await open()
+    const real = mockApi.updatePosition.bind(mockApi)
+    let release!: () => void
+    const patch = vi
+      .spyOn(mockApi, 'updatePosition')
+      .mockImplementationOnce((id, body) => new Promise((resolve) => (release = () => resolve(real(id, body)))))
+      .mockImplementationOnce(real)
+      .mockRejectedValueOnce(serverError())
+    commit('50')
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    commit('60')
+    commit('50')
+    release()
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(rowError()).toBe(FAILED))
+    expect(cell().value).toBe('50')
   })
 
   it('saves a typed balance first, then the share', async () => {

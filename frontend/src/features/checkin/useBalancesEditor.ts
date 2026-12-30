@@ -91,7 +91,11 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
   const committed = useRef(new Map<string, Committed>())
   /** Return % values on their way to the server, by cell key. */
   const returns = useRef(new Map<string, { value: number; text: string }>())
-  const failedReturns = useRef(new Set<string>()) // cell errors from a failed save (they clear on blur)
+  /**
+   * Cells whose last save failed, or was saved without the week reloading: the row cannot be trusted, so whatever is
+   * committed next is sent. `saved` is the value the server took but the row may not show yet.
+   */
+  const unsure = useRef(new Map<string, { saved?: number }>())
   const pending = useRef(new Set<number>())
   const inFlight = useRef(0)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -341,6 +345,7 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
   const clearRow = (positionId: number) => {
     pending.current.delete(positionId)
     returns.current.delete(cellKey(positionId, 'return'))
+    unsure.current.delete(cellKey(positionId, 'return'))
     const prefix = `${positionId}:`
     for (const k of [...committed.current.keys()]) if (k.startsWith(prefix)) committed.current.delete(k)
     const drop = (k: string) => k.startsWith(prefix)
@@ -371,7 +376,9 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
           finishOk()
           return true
         } catch (e) {
-          setStatus({ phase: 'error', message: errorText(e), retryable: false })
+          // Typed rows that are still unsaved keep their own error (and "Try again"), not this change's.
+          if (saveError.current && (pending.current.size > 0 || Object.keys(rowErrorsRef.current).length > 0)) setStatus(saveError.current)
+          else setStatus({ phase: 'error', message: errorText(e), retryable: false })
           return false
         } finally {
           inFlight.current -= 1
@@ -416,20 +423,17 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
   /**
    * Commits a Return % cell (blur or Enter). It is a PATCH of the position, not a row of the draft, so it goes through
    * `runChange`: typed balances first, then the PATCH, then the draft reloads. The cell stays dirty until then, which holds
-   * back finalizing and leaving the page like an unsaved balance. Compared with the queued value, else with the ROW's: a
-   * reopened week's row may differ from the position, and sending the position's value again is what updates the row.
+   * back finalizing and leaving the page like an unsaved balance, and it stays so after a failure: committing it again
+   * retries, Escape gives up. Compared with the queued value, else with the ROW's: a reopened week's row may differ from
+   * the position, and sending the position's value again is what updates the row.
    */
   const commitReturn = useCallback(
     (positionId: number) => {
       const key = cellKey(positionId, 'return')
       const text = textsRef.current[key]
-      if (text === undefined) {
-        if (failedReturns.current.delete(key)) setErrors(without(errorsRef.current, (k) => k === key))
-        return
-      }
+      if (text === undefined) return
       const item = itemsRef.current.find((i) => i.position_id === positionId)
       if (!item) return
-      failedReturns.current.delete(key)
       const value = parseReturnPct(text)
       if (value === null) {
         setErrors({ ...errorsRef.current, [key]: RETURN_PCT_ERROR })
@@ -437,48 +441,67 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
         return
       }
       const queued = returns.current.get(key)
-      if (value === (queued?.value ?? item.return_pct)) {
-        if (queued) returns.current.set(key, { value, text })
-        else dropReturnText(key)
+      if (queued && queued.value === value) {
+        queued.text = text // same value again: let the pending save clear this text
         return
       }
-      returns.current.set(key, { value, text })
+      if (!queued && !unsure.current.has(key) && value === item.return_pct) return dropReturnText(key)
+      const request = { value, text }
+      returns.current.set(key, request)
+      setErrors(without(errorsRef.current, (k) => k === key))
       setDirty(new Set(dirtyRef.current).add(key))
       const name = item.position_name ?? `Position ${positionId}`
       const reloadFailed = `The return % of ${name} was saved, but the week could not be reloaded`
       let failure = reloadFailed
+      let patched = false
       void runChange(async () => {
         try {
           await updatePosition(positionId, { return_pct: value })
+          patched = true
         } catch (e) {
           failure = `Could not change the return % of ${name}: ${errorText(e)}`
           throw new Error(failure)
         }
       }, reloadFailed).then((ok) => {
-        const latest = returns.current.get(key)
-        // A newer value is queued behind this one (or the row is gone): that save settles the cell.
-        if (latest?.value !== value) return
-        returns.current.delete(key)
-        if (textsRef.current[key] !== latest.text) return // typed again meanwhile: the next blur decides
-        dropReturnText(key)
-        if (!ok) {
-          failedReturns.current.add(key)
-          setErrors({ ...errorsRef.current, [key]: failure })
+        if (ok) unsure.current.delete(key)
+        else {
+          unsure.current.set(key, { saved: patched ? value : unsure.current.get(key)?.saved })
+          if (patched) void qc.invalidateQueries({ queryKey: qk.snapshot(snapshotId) })
         }
+        // A newer request is queued behind this one (or the row is gone): that one settles the cell.
+        if (returns.current.get(key) !== request) return
+        returns.current.delete(key)
+        if (textsRef.current[key] !== request.text) return // typed again meanwhile: the next commit decides
+        if (ok) dropReturnText(key)
+        else setErrors({ ...errorsRef.current, [key]: failure })
       })
     },
-    [runChange, dropReturnText],
+    [runChange, dropReturnText, qc, snapshotId],
   )
 
   /** Escape in a Return % cell: back to the value being saved, else the saved one. */
-  const revertReturn = useCallback((positionId: number) => {
-    const key = cellKey(positionId, 'return')
-    const queued = returns.current.get(key)
-    failedReturns.current.delete(key)
-    if (!queued) return dropReturnText(key)
-    setTexts({ ...textsRef.current, [key]: queued.text })
-    setErrors(without(errorsRef.current, (k) => k === key))
-  }, [dropReturnText])
+  const revertReturn = useCallback(
+    (positionId: number) => {
+      const key = cellKey(positionId, 'return')
+      const queued = returns.current.get(key)
+      if (queued) {
+        setTexts({ ...textsRef.current, [key]: queued.text })
+        setErrors(without(errorsRef.current, (k) => k === key))
+        return
+      }
+      const saved = unsure.current.get(key)?.saved
+      const row = itemsRef.current.find((i) => i.position_id === positionId)
+      // Saved, but the row still shows the old number: keep showing what was saved, flagged until the week reloads.
+      if (saved !== undefined && row && row.return_pct !== saved) {
+        setTexts({ ...textsRef.current, [key]: String(saved) })
+        setErrors({ ...errorsRef.current, [key]: `Return % ${saved} was saved, but the week could not be reloaded. Press Enter to try again.` })
+        setDirty(new Set(dirtyRef.current).add(key))
+        return
+      }
+      dropReturnText(key)
+    },
+    [dropReturnText],
+  )
 
   /**
    * Runs a price refresh in the queue: what is typed is saved first (so a typed price is "manual" and the refresh leaves it
@@ -686,6 +709,7 @@ export function useBalancesEditor(snapshotId: number, items: Item[], classOf: (i
           // Everything is gone with the draft: no queued row, no failed-save status to trip the leave dialog.
           pending.current.clear()
           returns.current.clear()
+          unsure.current.clear()
           setStatus({ phase: 'idle' })
           setTexts({})
           setErrors({})
