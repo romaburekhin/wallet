@@ -21,6 +21,7 @@ const item = (id: number, name: string, asset_class: AssetClass, value: string):
   fx_rate: '1.00000000',
   value_ccy: value,
   value_base: value,
+  return_pct: 100,
   in_invest_portfolio: false,
   price_origin: null,
   price_date: null,

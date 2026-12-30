@@ -22,6 +22,7 @@ function item(id: number, name: string, asset_class: Item['asset_class'], extra:
     fx_rate: '1.00000000',
     value_ccy: '1000.0000',
     value_base: '1000.0000',
+    return_pct: 100,
     in_invest_portfolio: false,
     price_origin: null,
     price_date: null,

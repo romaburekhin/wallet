@@ -45,13 +45,14 @@ function renderGrid() {
     fx_rate: '1.00000000',
     value_ccy: '1000.0000',
     value_base: '1000.0000',
+    return_pct: 100,
     in_invest_portfolio: true,
     price_origin: null,
     price_date: null,
   }))
   const positions = BONDS.map((b): [number, Position] => [
     b.id,
-    { id: b.id, name: b.name, asset_class: 'bond', ccy: 'RUB', institution: null, instrument_id: b.id, counterparty: null, in_invest_portfolio: true, comment: null, is_active: true, created_at: '2026-01-01T00:00:00Z' },
+    { id: b.id, name: b.name, asset_class: 'bond', ccy: 'RUB', institution: null, instrument_id: b.id, counterparty: null, in_invest_portfolio: true, comment: null, is_active: true, return_pct: 100, created_at: '2026-01-01T00:00:00Z' },
   ])
   const meta: GridMeta = {
     positions: new Map(positions),
@@ -160,13 +161,14 @@ describe('the Matures column of deposits', () => {
       fx_rate: '1.00000000',
       value_ccy: '1000.0000',
       value_base: '1000.0000',
+      return_pct: 100,
       in_invest_portfolio: false,
       price_origin: null,
       price_date: null,
     }))
     const positions = DEPOSITS.map(([name, date], i): [number, Position] => [
       i + 1,
-      { id: i + 1, name, asset_class: 'deposit', ccy: 'RUB', institution: null, instrument_id: null, counterparty: null, in_invest_portfolio: false, comment: null, maturity_date: date, is_active: true, created_at: '2026-01-01T00:00:00Z' },
+      { id: i + 1, name, asset_class: 'deposit', ccy: 'RUB', institution: null, instrument_id: null, counterparty: null, in_invest_portfolio: false, comment: null, maturity_date: date, is_active: true, return_pct: 100, created_at: '2026-01-01T00:00:00Z' },
     ])
     const noop = vi.fn(async () => null)
     const meta: GridMeta = {
@@ -253,13 +255,14 @@ describe('the Matures column of a row reclassified during the draft', () => {
       fx_rate: '1.00000000',
       value_ccy: '1000.0000',
       value_base: '1000.0000',
+      return_pct: 100,
       in_invest_portfolio: false,
       price_origin: null,
       price_date: null,
     }))
     const positions = rows.map((r, i): [number, Position] => [
       i + 1,
-      { id: i + 1, name: r.name, asset_class: r.now, ccy: 'RUB', institution: null, instrument_id: isBond(i) ? i + 1 : null, counterparty: null, in_invest_portfolio: false, comment: null, maturity_date: isBond(i) ? null : r.date, is_active: true, created_at: '2026-01-01T00:00:00Z' },
+      { id: i + 1, name: r.name, asset_class: r.now, ccy: 'RUB', institution: null, instrument_id: isBond(i) ? i + 1 : null, counterparty: null, in_invest_portfolio: false, comment: null, maturity_date: isBond(i) ? null : r.date, is_active: true, return_pct: 100, created_at: '2026-01-01T00:00:00Z' },
     ])
     const instruments = rows.flatMap((r, i): [number, Instrument][] => (isBond(i) ? [[i + 1, bond(i + 1, { name: r.name, maturity_date: r.date })]] : []))
     const noop = vi.fn(async () => null)

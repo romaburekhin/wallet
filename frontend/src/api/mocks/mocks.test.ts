@@ -136,13 +136,13 @@ describe('mock position default for in_invest_portfolio', () => {
     ['share', 'USD', false],
     ['bank_cash', 'RUB', false],
   ] as const)('%s in %s -> %s when omitted', async (asset_class, ccy, expected) => {
-    const p = await mockApi.createPosition({ name: `T ${asset_class} ${ccy}`, asset_class, ccy })
+    const p = await mockApi.createPosition({ name: `T ${asset_class} ${ccy}`, asset_class, ccy, return_pct: 100 })
     expect(p.in_invest_portfolio).toBe(expected)
   })
 
   it('an explicit value or null is respected / defaulted', async () => {
-    expect((await mockApi.createPosition({ name: 'A', asset_class: 'bond', ccy: 'RUB', in_invest_portfolio: false })).in_invest_portfolio).toBe(false)
-    expect((await mockApi.createPosition({ name: 'B', asset_class: 'bond', ccy: 'RUB', in_invest_portfolio: null })).in_invest_portfolio).toBe(true)
+    expect((await mockApi.createPosition({ name: 'A', asset_class: 'bond', ccy: 'RUB', in_invest_portfolio: false, return_pct: 100 })).in_invest_portfolio).toBe(false)
+    expect((await mockApi.createPosition({ name: 'B', asset_class: 'bond', ccy: 'RUB', in_invest_portfolio: null, return_pct: 100 })).in_invest_portfolio).toBe(true)
   })
 })
 

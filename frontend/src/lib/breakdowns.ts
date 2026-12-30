@@ -2,6 +2,7 @@ import type { components } from '@/api/schema'
 import type { BreakdownItem } from '@/components/BreakdownBars'
 import { ASSET_CLASS_LABEL, ASSET_ONLY_CLASSES, assetClassColor } from '@/lib/labels'
 import { compareDecimal, decimalSum, formatMoney, isZero } from '@/lib/money'
+import { expectedCcy } from '@/lib/returnPct'
 
 type Detail = components['schemas']['SnapshotDetail']
 
@@ -61,7 +62,8 @@ export function classBreakdown(detail: Detail, convert: (v: string) => string = 
 /**
  * By currency, split by asset class (not by the sign of an item): liability items of a currency form its liabilities
  * row, everything else its assets bucket. An overdrawn bank account therefore stays in its currency's assets bucket.
- * Sums are exact decimals of the items; the native-currency note is the sum of `value_ccy`.
+ * Sums are exact decimals of the items; the native-currency note is the sum of `value_ccy`,
+ * a receivable counted with its return share so the note matches the RUB value.
  */
 export function currencyBreakdown(detail: Detail, convert: (v: string) => string = (v) => v): Breakdown {
   const bucket = (isLiability: boolean) => {
@@ -73,7 +75,7 @@ export function currencyBreakdown(detail: Detail, convert: (v: string) => string
     return [...byCcy].map(([ccy, items]) => ({
       ccy,
       base: decimalSum(items.map((i) => i.value_base)),
-      native: decimalSum(items.map((i) => i.value_ccy)),
+      native: decimalSum(items.map(expectedCcy)),
     }))
   }
   const row = (b: { ccy: string; base: string; native: string }, color: string): BreakdownItem => ({

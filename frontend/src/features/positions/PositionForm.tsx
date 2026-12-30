@@ -7,6 +7,7 @@ import { Field, NumberField, SelectInput, TextInput } from '@/components/ui/fiel
 import { ApiError } from '@/api/hooks'
 import { compareDecimal } from '@/lib/money'
 import { parseDecimalInput, plainDecimal } from '@/lib/numberInput'
+import { RETURN_PCT_ERROR, RETURN_PCT_HINT, parseReturnPct } from '@/lib/returnPct'
 import { ASSET_CLASS_LABEL, ASSET_CLASS_ORDER, NO_BANK_CLASSES, PRICED_CLASSES, PRICE_SOURCE_LABEL } from '@/lib/labels'
 import { knownBanks } from '@/lib/banks'
 import { BankSelect } from './BankSelect'
@@ -128,6 +129,8 @@ interface FormState {
   comment: string
   /** Deposits only. */
   maturityDate: string
+  /** Receivables only: the typed chance of return. */
+  returnPct: string
   instrument: string // '' | instrument id | NEW_INSTRUMENT
   inInvest: boolean
   inInvestTouched: boolean
@@ -152,6 +155,7 @@ function initial(p: Position | undefined, defaultClass: AssetClass = 'bank_cash'
     counterparty: p?.counterparty ?? '',
     comment: p?.comment ?? '',
     maturityDate: p?.maturity_date ?? '',
+    returnPct: String(p?.return_pct ?? 100),
     instrument: p?.instrument_id ? String(p.instrument_id) : '',
     inInvest: p?.in_invest_portfolio ?? false,
     inInvestTouched: false,
@@ -165,6 +169,9 @@ function initial(p: Position | undefined, defaultClass: AssetClass = 'bank_cash'
     faceTouched: false,
   }
 }
+
+/** "ticker, name" in the instrument list; the ticker alone when the name only repeats it. */
+const instrumentOption = (i: Instrument) => (i.name.trim().toLowerCase() === i.ticker.trim().toLowerCase() ? i.ticker : `${i.ticker}, ${i.name}`)
 
 const orNull = (s: string) => (s.trim() === '' ? null : s.trim())
 
@@ -280,6 +287,10 @@ function FormBody({
   // Sent only when it says something new, and never for another class (the server clears it on reclassify).
   const maturityDate = isDeposit ? orNull(form.maturityDate) : null
   const maturityChanged = isDeposit && maturityDate !== (editing?.maturity_date ?? null)
+  const isReceivable = form.assetClass === 'receivable'
+  // Null when what is typed is not a share. Another class never sends one (the server resets it on reclassify).
+  const returnPct = isReceivable ? parseReturnPct(form.returnPct) : 100
+  const returnChanged = isReceivable && returnPct !== null && returnPct !== (editing?.return_pct ?? 100)
   const existingInstrument =
     priced && form.instrument !== '' && form.instrument !== NEW_INSTRUMENT ? instruments.data?.find((i) => String(i.id) === form.instrument) : undefined
   const edits = existingInstrument && instrumentEdits?.id === existingInstrument.id ? instrumentEdits : null
@@ -378,7 +389,7 @@ function FormBody({
     e.preventDefault()
     setSubmitted(true)
     setLocalError(null)
-    if (form.name.trim() === '') return
+    if (form.name.trim() === '' || returnPct === null) return
     if (editing && edits && (edits.name?.trim() === '' || edits.ticker?.trim() === '')) {
       setLocalError('The instrument needs a name and a ticker.')
       return
@@ -487,6 +498,7 @@ function FormBody({
               ...(form.inInvest !== editing.in_invest_portfolio ? { in_invest_portfolio: form.inInvest } : {}),
               comment: orNull(form.comment),
               ...(maturityChanged ? { maturity_date: maturityDate } : {}),
+              ...(returnChanged ? { return_pct: returnPct } : {}),
             },
           })
         }
@@ -508,6 +520,7 @@ function FormBody({
           instrument_id: priced ? instrumentId : null,
           comment: orNull(form.comment),
           ...(isDeposit ? { maturity_date: maturityDate } : {}),
+          return_pct: returnPct, // 100 for every other class
           // Left out unless touched: the server then applies its class-dependent default.
           ...(form.inInvestTouched ? { in_invest_portfolio: form.inInvest } : {}),
         })
@@ -529,8 +542,8 @@ function FormBody({
         <Field label="Asset class" hint={editing && form.assetClass !== editing.asset_class ? 'Applies from now on. Past snapshots keep the old class.' : undefined}>
           {(a) => (
             <SelectInput {...a} value={form.assetClass} onChange={(e) =>
-              // The maturity date starts over from the stored one, so nothing typed for another class is left behind.
-              setForm((f) => ({ ...f, assetClass: e.target.value as AssetClass, maturityDate: editing?.maturity_date ?? '' }))
+              // The maturity date and Return % start over from the stored ones, so nothing typed for another class is left behind.
+              setForm((f) => ({ ...f, assetClass: e.target.value as AssetClass, maturityDate: editing?.maturity_date ?? '', returnPct: String(editing?.return_pct ?? 100) }))
             }>
               {ASSET_CLASS_ORDER.map((c) => (
                 <option key={c} value={c}>
@@ -579,6 +592,11 @@ function FormBody({
       {hasCounterparty && (
         <Field label="Counterparty (optional)">{(a) => <TextInput {...a} value={form.counterparty} onChange={(e) => set('counterparty', e.target.value)} />}</Field>
       )}
+      {isReceivable && (
+        <Field label="Return %" hint={RETURN_PCT_HINT} error={submitted && returnPct === null ? RETURN_PCT_ERROR : null}>
+          {(a) => <TextInput {...a} inputMode="numeric" autoComplete="off" className="num" value={form.returnPct} onChange={(e) => set('returnPct', e.target.value)} />}
+        </Field>
+      )}
       {isDeposit && (
         <Field label="Maturity date (optional)">
           {(a) => <TextInput {...a} type="date" className="num" max="9999-12-31" value={form.maturityDate} onChange={(e) => set('maturityDate', e.target.value)} />}
@@ -596,7 +614,7 @@ function FormBody({
                 <option value="">None yet</option>
                 {(instruments.data ?? []).map((i) => (
                   <option key={i.id} value={i.id}>
-                    {i.ticker}, {i.name}
+                    {instrumentOption(i)}
                   </option>
                 ))}
                 <option value={NEW_INSTRUMENT}>Create a new instrument…</option>

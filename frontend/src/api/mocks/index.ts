@@ -6,6 +6,7 @@ import { ApiError } from '../errors'
 import { compareDecimal, decimalAbs, decimalSub, decimalSum, formatMoney, isNegative, isZero, percentOf } from '../../lib/money'
 import { ASSET_CLASS_ORDER, PRICED_CLASSES, PRICE_SOURCE_LABEL } from '../../lib/labels'
 import { addDays } from '../../lib/dates'
+import { expectedCcy } from '../../lib/returnPct'
 import { MOCK_MOEX_DATES, readInstrument } from './bondDates'
 import { getBuilt, MOCK_CURRENCIES, MOCK_INSTRUMENTS, MOCK_POSITIONS } from './data'
 import { clearInterestState, makeInterestApi, resetInterestState } from './interest'
@@ -151,7 +152,17 @@ function fxRateFor(ccy: string, date: string): string {
   return toFixed(rate.rate_to_base, 8)
 }
 
-function buildItem(raw: RawItem, date: string, existingId?: number, keepCcy?: string, keepFlag?: boolean): Item {
+/** value_ccy x fx x share / 100, rounded once, half up, to the kopeck (like the server). */
+const valueInBase = (valueCcy: string, fx: string, returnPct: number): string => toFixed(mulFixed(mulFixed(valueCcy, fx, 12), mulFixed(returnPct, '0.01', 2), 2), 4)
+
+/** Like the server: a whole percent 0..100, and only a receivable may differ from 100. */
+function checkReturn(value: number | null | undefined, cls: S['AssetClass']) {
+  if (value === undefined) return
+  if (value === null || !Number.isInteger(value) || value < 0 || value > 100) throw invalid('return_pct must be a whole number from 0 to 100')
+  if (value !== 100 && cls !== 'receivable') throw invalid('Only a receivable has a chance of return')
+}
+
+function buildItem(raw: RawItem, date: string, existingId?: number, keepCcy?: string, keepFlag?: boolean, keepReturn?: number): Item {
   const p = findPosition(raw.position_id)
   const cls = raw.cls ?? p.asset_class
   const priced = PRICED_CLASSES.includes(cls)
@@ -159,6 +170,8 @@ function buildItem(raw: RawItem, date: string, existingId?: number, keepCcy?: st
   const ccy = keepCcy ?? p.ccy
   const fx = fxRateFor(ccy, date)
   const valueCcy = priced ? mulFixed(raw.qty ?? '0', raw.price ?? '0', 4) : toFixed(raw.value_ccy ?? '0', 4)
+  // A new week's draft follows the position; a reopened week keeps the share its row was recorded with.
+  const returnPct = cls !== 'receivable' ? 100 : (keepReturn ?? p.return_pct ?? 100)
   return {
     id: existingId ?? state.nextId.item++,
     position_id: p.id,
@@ -169,8 +182,8 @@ function buildItem(raw: RawItem, date: string, existingId?: number, keepCcy?: st
     ccy,
     fx_rate: fx,
     value_ccy: valueCcy,
-    // Rounded half-up to the kopeck, like the server.
-    value_base: toFixed(mulFixed(valueCcy, fx, 2), 4),
+    value_base: valueInBase(valueCcy, fx, returnPct),
+    return_pct: returnPct,
     // A new week's draft copies the position's flag; a reopened week keeps the flag its row was recorded with.
     in_invest_portfolio: keepFlag ?? p.in_invest_portfolio,
     price_origin: priced ? (raw.origin ?? null) : null,
@@ -229,7 +242,7 @@ function rebuild(d: Detail, raws: RawItem[]): Detail {
   const items = raws.map((r) => {
     const old = d.items.find((i) => i.position_id === r.position_id)
     const reopened = state.reopenedFrom.has(d.id)
-    return buildItem(r, d.date, old?.id, reopened ? old?.ccy : undefined, reopened ? old?.in_invest_portfolio : undefined)
+    return buildItem(r, d.date, old?.id, reopened ? old?.ccy : undefined, reopened ? old?.in_invest_portfolio : undefined, reopened ? old?.return_pct : undefined)
   })
   return withDerived({ ...d, items })
 }
@@ -246,7 +259,8 @@ function withDerived(d: Detail): Detail {
     const rows = d.items.filter((i) => i.ccy === ccy)
     return {
       ccy,
-      value_ccy: toFixed(decimalSum(rows.map((r) => r.value_ccy)), 4),
+      // Receivables count with their share, so it matches value_base.
+      value_ccy: toFixed(decimalSum(rows.map(expectedCcy)), 4),
       value_base: toFixed(decimalSum(rows.map((r) => r.value_base)), 4),
     }
   })
@@ -441,6 +455,7 @@ export const mockApi = {
     )
     if (same) throw conflict(`A position named "${body.name}" in ${body.ccy} already exists at this institution`)
     checkMaturity(body.maturity_date, body.asset_class)
+    checkReturn(body.return_pct, body.asset_class)
     // Server default when the flag is omitted or null: all bonds, plus deposits and shares in RUB.
     const defaultFlag = body.asset_class === 'bond' || ((body.asset_class === 'deposit' || body.asset_class === 'share') && body.ccy === 'RUB')
     const created: S['PositionRead'] = {
@@ -454,6 +469,7 @@ export const mockApi = {
       in_invest_portfolio: body.in_invest_portfolio ?? defaultFlag,
       comment: body.comment ?? null,
       maturity_date: body.maturity_date ?? null,
+      return_pct: body.return_pct ?? 100,
       is_active: true,
       created_at: new Date().toISOString(),
     }
@@ -465,6 +481,7 @@ export const mockApi = {
     const p = findPosition(id)
     // Validate everything first: a rejected request changes nothing.
     checkMaturity(body.maturity_date, body.asset_class ?? p.asset_class)
+    checkReturn(body.return_pct, body.asset_class ?? p.asset_class)
     if (body.name != null) {
       const name = body.name
       if (state.positions.some((o) => o.id !== id && o.name.toLowerCase() === name.toLowerCase() && o.ccy === p.ccy && (o.institution ?? '') === ((body.institution !== undefined ? body.institution : p.institution) ?? ''))) {
@@ -503,7 +520,14 @@ export const mockApi = {
       if (to !== from && PRICED_CLASSES.includes(to) === PRICED_CLASSES.includes(from)) {
         state.snapshots = state.snapshots.map((sn) =>
           sn.status === 'draft' && !state.reopenedFrom.has(sn.id)
-            ? { ...sn, items: sn.items.map((i) => (i.position_id === id && !(to === 'liability' && isPositive(i.value_ccy)) ? { ...i, asset_class: to } : i)) }
+            ? withDerived({
+                ...sn,
+                items: sn.items.map((i) => {
+                  if (i.position_id !== id || (to === 'liability' && isPositive(i.value_ccy))) return i
+                  // A row that leaves the receivables with its position counts in full again.
+                  return to === 'receivable' ? { ...i, asset_class: to } : { ...i, asset_class: to, return_pct: 100, value_base: valueInBase(i.value_ccy, i.fx_rate, 100) }
+                }),
+              })
             : sn,
         )
       }
@@ -524,6 +548,20 @@ export const mockApi = {
     if (body.is_active != null) p.is_active = body.is_active
     if (body.comment !== undefined) p.comment = body.comment
     if (body.maturity_date !== undefined) p.maturity_date = body.maturity_date
+    // Like the server: a sent share goes to the open draft's receivable row too, a reopened week's included.
+    if (body.return_pct != null) {
+      const share = body.return_pct
+      p.return_pct = share
+      state.snapshots = state.snapshots.map((s) =>
+        s.status === 'draft' && s.items.some((i) => i.position_id === id && i.asset_class === 'receivable')
+          ? withDerived({
+              ...s,
+              items: s.items.map((i) => (i.position_id === id && i.asset_class === 'receivable' ? { ...i, return_pct: share, value_base: valueInBase(i.value_ccy, i.fx_rate, share) } : i)),
+            })
+          : s,
+      )
+    }
+    if (p.asset_class !== 'receivable') p.return_pct = 100
     // Like the server: only a deposit keeps a maturity date.
     if (p.asset_class !== 'deposit') p.maturity_date = null
     return { ...p }

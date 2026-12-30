@@ -25,6 +25,7 @@ function item(id: number, name: string, asset_class: Item['asset_class'], extra:
     fx_rate: '1.00000000',
     value_ccy: '1000.0000',
     value_base: '1000.0000',
+    return_pct: 100,
     in_invest_portfolio: false,
     price_origin: null,
     price_date: null,
@@ -44,6 +45,7 @@ function position(id: number, name: string, extra: Partial<Position> = {}): Posi
     instrument_id: null,
     counterparty: null,
     in_invest_portfolio: false,
+    return_pct: 100,
     comment: null,
     is_active: true,
     created_at: '2026-01-01T00:00:00Z',
@@ -296,10 +298,10 @@ describe('Change column', () => {
 
   it('sorts Change on the RUB difference, so a USD row and a RUB row order sensibly', () => {
     // USD: +$1 is +RUB 80; RUB: +RUB 50. In row currency the USD change (1) looks smaller.
-    const usd = item(5, 'Dollar', 'share', { qty: '1', price: '11.0000', value_ccy: '11.0000', value_base: '880.0000', ccy: 'USD' })
+    const usd = item(5, 'Dollar', 'share', { qty: '1', price: '11.0000', value_ccy: '11.0000', value_base: '880.0000', ccy: 'USD', fx_rate: '80.00000000' })
     const rub = item(6, 'Ruble', 'share', { qty: '1', price: '150.0000', value_ccy: '150.0000', value_base: '150.0000' })
     const prev = new Map<number, Item>([
-      [5, item(5, 'Dollar', 'share', { qty: '1', price: '10.0000', value_ccy: '10.0000', value_base: '800.0000', ccy: 'USD' })],
+      [5, item(5, 'Dollar', 'share', { qty: '1', price: '10.0000', value_ccy: '10.0000', value_base: '800.0000', ccy: 'USD', fx_rate: '80.00000000' })],
       [6, item(6, 'Ruble', 'share', { qty: '1', price: '100.0000', value_ccy: '100.0000', value_base: '100.0000' })],
     ])
     renderGrid({ items: [usd, rub], previous: prev })
@@ -312,10 +314,10 @@ describe('Change column', () => {
 
   it('sorts Change on the row-currency change, not on an FX move: a falling CNY bond stays below a rising RUB one', () => {
     // CNY: -¥1 at a rate that went 10 -> 11, so the RUB value still rose (1000 -> 1089). RUB: +₽5.
-    const cny = item(5, 'Yuan bond', 'bond', { qty: '1', price: '99.0000', value_ccy: '99.0000', value_base: '1089.0000', ccy: 'CNY' })
+    const cny = item(5, 'Yuan bond', 'bond', { qty: '1', price: '99.0000', value_ccy: '99.0000', value_base: '1089.0000', ccy: 'CNY', fx_rate: '11.00000000' })
     const rub = item(6, 'Ruble bond', 'bond', { qty: '1', price: '105.0000', value_ccy: '105.0000', value_base: '105.0000' })
     const prev = new Map<number, Item>([
-      [5, item(5, 'Yuan bond', 'bond', { qty: '1', price: '100.0000', value_ccy: '100.0000', value_base: '1000.0000', ccy: 'CNY' })],
+      [5, item(5, 'Yuan bond', 'bond', { qty: '1', price: '100.0000', value_ccy: '100.0000', value_base: '1000.0000', ccy: 'CNY', fx_rate: '10.00000000' })],
       [6, item(6, 'Ruble bond', 'bond', { qty: '1', price: '100.0000', value_ccy: '100.0000', value_base: '100.0000' })],
     ])
     renderGrid({ items: [cny, rub], previous: prev })

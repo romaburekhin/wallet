@@ -255,6 +255,6 @@ describe('the maturity date of a deposit in the position form', () => {
 
   it('is refused by the mock server for another class', async () => {
     await expect(mockApi.updatePosition(1, { maturity_date: '2027-01-01' })).rejects.toMatchObject({ status: 422 })
-    await expect(mockApi.createPosition({ name: 'Wallet', asset_class: 'cash', ccy: 'RUB', maturity_date: '2027-01-01' })).rejects.toMatchObject({ status: 422 })
+    await expect(mockApi.createPosition({ name: 'Wallet', asset_class: 'cash', ccy: 'RUB', maturity_date: '2027-01-01', return_pct: 100 })).rejects.toMatchObject({ status: 422 })
   })
 })

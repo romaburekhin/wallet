@@ -31,7 +31,7 @@ describe('mock renameInstitution', () => {
   it('does nothing for the same name, and only the exact (name, currency) at the target bank collides', async () => {
     expect(await mockApi.renameInstitution({ from_name: 'Wise', to_name: 'Wise' })).toEqual({ updated: 0 })
     // The same name in another currency at the target bank is not a collision either.
-    await mockApi.createPosition({ name: 'Euro account', asset_class: 'bank_cash', ccy: 'USD', institution: 'Wise Europe' })
+    await mockApi.createPosition({ name: 'Euro account', asset_class: 'bank_cash', ccy: 'USD', institution: 'Wise Europe', return_pct: 100 })
     expect(await mockApi.renameInstitution({ from_name: 'Wise', to_name: 'Wise Europe' })).toEqual({ updated: 1 })
   })
 
@@ -41,7 +41,7 @@ describe('mock renameInstitution', () => {
   })
 
   it('answers 409 and writes nothing when two positions would collide on (name, bank, currency)', async () => {
-    await mockApi.createPosition({ name: 'Debit card', asset_class: 'bank_cash', ccy: 'RUB', institution: 'Other Bank' })
+    await mockApi.createPosition({ name: 'Debit card', asset_class: 'bank_cash', ccy: 'RUB', institution: 'Other Bank', return_pct: 100 })
     const e = await failure(() => mockApi.renameInstitution({ from_name: 'Other Bank', to_name: 'Everyday Bank' }))
     expect(e.status).toBe(409)
     expect((await mockApi.positions()).filter((p) => p.institution === 'Other Bank')).toHaveLength(1)
