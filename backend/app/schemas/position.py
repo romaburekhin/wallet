@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from app.schemas.common import CurrencyCode
+from app.schemas.common import CurrencyCode, ReturnPct
 from app.schemas.enums import AssetClass
 
 
@@ -20,6 +20,9 @@ class PositionBase(BaseModel):
     maturity_date: date | None = None
     """Deposits only: when the deposit ends, typed by hand. Null when unknown or open-ended (a
     savings account). A current fact about the position, not part of any snapshot."""
+    return_pct: ReturnPct = 100
+    """Receivables only (100 for every other class): the expected chance of getting the money
+    back. Net worth counts this share of the amount owed. Copied to each week's row."""
 
 
 class PositionCreate(PositionBase):
@@ -38,6 +41,11 @@ class PositionUpdate(BaseModel):
 
     `maturity_date`: null clears it. 422 for a non-null date when the resulting class is not
     `deposit` (the same on create). Reclassifying a deposit to another class clears its date.
+
+    `return_pct`: 422 for anything but 100 when the resulting class is not `receivable` (the same
+    on create), and for null. Whenever it is sent, the open draft's row takes it and is revalued,
+    a reopened week included; final weeks keep theirs. Reclassifying a receivable to another
+    class sets it back to 100.
     """
 
     name: str | None = None
@@ -50,6 +58,8 @@ class PositionUpdate(BaseModel):
     is_active: bool | None = None
     comment: str | None = None
     maturity_date: date | None = None
+    return_pct: ReturnPct | None = None
+    """Omit to keep it; an explicit null is rejected."""
 
 
 class PositionRead(PositionBase):

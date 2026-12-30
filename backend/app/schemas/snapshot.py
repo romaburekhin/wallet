@@ -2,7 +2,7 @@ import datetime as dt
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.schemas.common import CurrencyCode, FxRate, Money, Price, Quantity
+from app.schemas.common import CurrencyCode, FxRate, Money, Price, Quantity, ReturnPct
 from app.schemas.enums import (
     AssetClass,
     PriceOrigin,
@@ -46,7 +46,13 @@ class SnapshotItemRead(BaseModel):
     ccy: CurrencyCode
     fx_rate: FxRate
     value_ccy: Money
+    """The balance; for a receivable the full amount owed, whatever its return_pct."""
     value_base: Money
+    """value_ccy x fx_rate x return_pct / 100, rounded half-up to the kopeck."""
+    return_pct: ReturnPct
+    """The share of a receivable counted in this week; 100 for every other class. Copied from the
+    position when the row is written; a reopened week keeps its own until the position's
+    return_pct is sent again."""
     in_invest_portfolio: bool
     """Whether this row counts towards the investment portfolio in this week. Copied from the
     position when the row is written in a check-in draft (and follows a later change of the
@@ -70,6 +76,7 @@ class AssetClassTotal(BaseModel):
 class CurrencyTotal(BaseModel):
     ccy: CurrencyCode
     value_ccy: Money
+    """Receivables count with their return_pct here too, so it matches value_base."""
     value_base: Money
 
 

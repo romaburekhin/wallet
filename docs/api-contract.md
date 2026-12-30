@@ -170,6 +170,13 @@ Spec: `docs/superpowers/specs/2026-11-29-interest-entries-design.md`.
 - `PATCH /api/positions/{id}` with `maturity_date: null` clears it; reclassifying a deposit to another class clears it too. Any calendar date is accepted, past ones included.
 - For bonds the dates stay on the instrument (above); `PositionRead.maturity_date` is null for them.
 
+**Chance of return on receivables** (2026-12-30)
+
+- `return_pct` (whole percent, 0 to 100, default 100) on `PositionRead`, `PositionCreate`, `PositionUpdate` and `SnapshotItemRead`. Only class `receivable` may differ from 100: 422 otherwise.
+- `value_base` = `value_ccy` × `fx_rate` × `return_pct` / 100, rounded once, half-up, to the kopeck. `value_ccy` stays the full amount owed. Net worth, class totals, history, issues and the investment portfolio follow `value_base`; `by_currency.value_ccy` counts receivables with their share as well.
+- The share is stored on each week's row. A new row copies it from the position; a check-in draft row follows the position; a reopened week's row keeps its own on a balance edit. `PATCH /api/positions/{id}` with `return_pct` also writes it to the open draft's receivable row and revalues it, reopened weeks included, even when the position already had that value. Final weeks never change.
+- Reclassifying a receivable sets the position back to 100, and its check-in draft row too when the row changes class with it. Discarding a reopened week restores the logged share (100 for revisions logged before the field existed).
+
 ## Phase 7, demo data (in openapi.json now)
 
 Spec: `docs/superpowers/specs/2026-12-07-public-release-design.md`.

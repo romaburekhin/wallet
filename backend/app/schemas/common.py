@@ -22,3 +22,5 @@ FxRate = Annotated[Decimal, Field(gt=0, max_digits=20, decimal_places=8), _AsPla
 CurrencyCode = Annotated[str, StringConstraints(min_length=3, max_length=3, pattern=r"^[A-Z]{3}$")]
 Ratio = Annotated[Decimal, Field(max_digits=12, decimal_places=6), _AsPlainString]
 """A fraction (0.15 = 15%): plan rates, tax factors, yields. 6 decimal places."""
+ReturnPct = Annotated[int, Field(ge=0, le=100)]
+"""How likely a receivable is to come back, in whole percent. 100 for every other class."""

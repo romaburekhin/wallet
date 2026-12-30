@@ -3420,6 +3420,13 @@
               }
             ],
             "title": "Maturity Date"
+          },
+          "return_pct": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Return Pct",
+            "default": 100
           }
         },
         "type": "object",
@@ -3506,6 +3513,13 @@
               }
             ],
             "title": "Maturity Date"
+          },
+          "return_pct": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Return Pct",
+            "default": 100
           },
           "id": {
             "type": "integer",
@@ -3646,11 +3660,24 @@
               }
             ],
             "title": "Maturity Date"
+          },
+          "return_pct": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Pct"
           }
         },
         "type": "object",
         "title": "PositionUpdate",
-        "description": "Partial update: only fields that are sent are changed.\n\n`asset_class` reclassifies the position from now on; past snapshot items keep their class.\n`ccy` changes the currency from now on (past snapshot items keep theirs); it is meant for\nfixing a wrong currency label, so the open check-in draft's row keeps its number and is\nrevalued at the new currency's rate. Securities and crypto take their currency from the\ninstrument: changing `ccy` here for them is a 422 (PATCH the instrument instead).\n\n`maturity_date`: null clears it. 422 for a non-null date when the resulting class is not\n`deposit` (the same on create). Reclassifying a deposit to another class clears its date."
+        "description": "Partial update: only fields that are sent are changed.\n\n`asset_class` reclassifies the position from now on; past snapshot items keep their class.\n`ccy` changes the currency from now on (past snapshot items keep theirs); it is meant for\nfixing a wrong currency label, so the open check-in draft's row keeps its number and is\nrevalued at the new currency's rate. Securities and crypto take their currency from the\ninstrument: changing `ccy` here for them is a 422 (PATCH the instrument instead).\n\n`maturity_date`: null clears it. 422 for a non-null date when the resulting class is not\n`deposit` (the same on create). Reclassifying a deposit to another class clears its date.\n\n`return_pct`: 422 for anything but 100 when the resulting class is not `receivable` (the same\non create), and for null. Whenever it is sent, the open draft's row takes it and is revalued,\na reopened week included; final weeks keep theirs. Reclassifying a receivable to another\nclass sets it back to 100."
       },
       "PriceOrigin": {
         "type": "string",
@@ -4168,6 +4195,12 @@
             "type": "string",
             "title": "Value Base"
           },
+          "return_pct": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Return Pct"
+          },
           "in_invest_portfolio": {
             "type": "boolean",
             "title": "In Invest Portfolio"
@@ -4207,6 +4240,7 @@
           "fx_rate",
           "value_ccy",
           "value_base",
+          "return_pct",
           "in_invest_portfolio",
           "price_origin",
           "price_date"

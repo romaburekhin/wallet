@@ -1224,6 +1224,11 @@ export interface components {
             comment?: string | null;
             /** Maturity Date */
             maturity_date?: string | null;
+            /**
+             * Return Pct
+             * @default 100
+             */
+            return_pct: number;
         };
         /** PositionRead */
         PositionRead: {
@@ -1247,6 +1252,11 @@ export interface components {
             comment?: string | null;
             /** Maturity Date */
             maturity_date?: string | null;
+            /**
+             * Return Pct
+             * @default 100
+             */
+            return_pct: number;
             /** Id */
             id: number;
             /** Is Active */
@@ -1269,6 +1279,11 @@ export interface components {
          *
          *     `maturity_date`: null clears it. 422 for a non-null date when the resulting class is not
          *     `deposit` (the same on create). Reclassifying a deposit to another class clears its date.
+         *
+         *     `return_pct`: 422 for anything but 100 when the resulting class is not `receivable` (the same
+         *     on create), and for null. Whenever it is sent, the open draft's row takes it and is revalued,
+         *     a reopened week included; final weeks keep theirs. Reclassifying a receivable to another
+         *     class sets it back to 100.
          */
         PositionUpdate: {
             /** Name */
@@ -1290,6 +1305,8 @@ export interface components {
             comment?: string | null;
             /** Maturity Date */
             maturity_date?: string | null;
+            /** Return Pct */
+            return_pct?: number | null;
         };
         /**
          * PriceOrigin
@@ -1471,6 +1488,8 @@ export interface components {
             value_ccy: string;
             /** Value Base */
             value_base: string;
+            /** Return Pct */
+            return_pct: number;
             /** In Invest Portfolio */
             in_invest_portfolio: boolean;
             price_origin: components["schemas"]["PriceOrigin"] | null;

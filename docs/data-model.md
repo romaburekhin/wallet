@@ -95,6 +95,7 @@ Unique: `(ticker, ccy)`; `(price_source, external_id)` when external_id is not n
 | is_active | bool | default true; false = archived |
 | comment | text null | |
 | maturity_date | date null | deposits only (check): when the deposit ends, typed by hand |
+| return_pct | smallint | default 100, 0 to 100; receivables only (check: 100 for other classes): the expected chance of return |
 | created_at | timestamptz | |
 
 Unique: `(name, institution, ccy)`.
@@ -121,7 +122,8 @@ Unique: `(name, institution, ccy)`.
 | ccy | FK currencies | |
 | fx_rate | numeric(20,8) > 0 | `ccy` → base rate on the snapshot date; 1 for the base currency |
 | value_ccy | numeric(20,4) | `qty × price` for securities, otherwise the entered balance |
-| value_base | numeric(20,4) | `value_ccy × fx_rate`, rounded half-up to the kopeck here and only here |
+| return_pct | smallint | default 100, 0 to 100, 100 unless `receivable` (checks); copied from the position, frozen per week |
+| value_base | numeric(20,4) | `value_ccy × fx_rate × return_pct / 100`, rounded half-up to the kopeck here and only here |
 | in_invest_portfolio | bool | counts towards the investment portfolio this week; copied from the position (phase 4.1), false for legacy items |
 | price_origin | price_origin null | phase 5: `carried`, `manual`, `moex`, `coingecko`, `yahoo`, `face_value`; null for balance classes |
 | price_date | date null | phase 5: the quote's own trading day |
