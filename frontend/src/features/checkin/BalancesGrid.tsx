@@ -121,6 +121,17 @@ const BOND_WIDTH: Partial<Record<ColumnId, string>> = {
   remove: 'w-9',
 }
 
+/**
+ * Return % takes its room from the columns before it, so Last week, Change and In RUB stay in line with the Liabilities
+ * table right below: these four add up to that table's counterparty, currency and balance.
+ */
+const RECEIVABLE_WIDTH: Partial<Record<ColumnId, string>> = {
+  counterparty: 'w-20',
+  ccy: 'w-16',
+  balance: 'w-18',
+  return: 'w-12',
+}
+
 const RIGHT: ColumnId[] = ['balance', 'return', 'qty', 'price', 'value', 'last', 'change', 'rub']
 
 /** The columns a header click sorts by; Invest, Edit and Remove are not data. */
@@ -447,7 +458,8 @@ export function BalancesGrid(props: BalancesGridProps) {
         const held = (r: Item) => frozen?.get(r.id) ?? Number.MAX_SAFE_INTEGER
         rows.sort((a, b) => held(a) - held(b) || compareRows(keyed.get(a)!, keyed.get(b)!, active))
         const tight = cls === 'bond' || (mixed && (cls === 'deposit' || cls === 'receivable'))
-        return { cls, rows, columns, tight, sort: active }
+        const widths = tight ? BOND_WIDTH : cls === 'receivable' ? RECEIVABLE_WIDTH : {}
+        return { cls, rows, columns, widths, sort: active }
       }).filter((g) => g.rows.length),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [items, previous, meta?.positions, meta?.instruments, sort, frozen],
@@ -574,7 +586,7 @@ export function BalancesGrid(props: BalancesGridProps) {
             <table className={cn('w-full table-fixed border-separate border-spacing-0', TABLE_TEXT)} aria-label={`${ASSET_CLASS_LABEL[g.cls]} balances`}>
               <colgroup>
                 {columns.map((c) => (
-                  <col key={c} className={(g.tight && BOND_WIDTH[c]) || COLUMN_WIDTH[c]} />
+                  <col key={c} className={g.widths[c] ?? COLUMN_WIDTH[c]} />
                 ))}
               </colgroup>
               <thead>
@@ -710,7 +722,7 @@ export function BalancesGrid(props: BalancesGridProps) {
                         {rowIssues.length > 0 && (
                           <div
                             role="tooltip"
-                            className="pointer-events-none absolute top-full left-0 z-20 hidden max-w-sm rounded-(--radius) bg-foreground px-3 py-2 text-xs text-background shadow-(--shadow-card) group-focus-within:block group-hover:block"
+                            className="pointer-events-none absolute top-full left-0 z-30 hidden max-w-sm rounded-(--radius) bg-foreground px-3 py-2 text-xs text-background shadow-(--shadow-card) group-focus-within:block group-hover:block"
                           >
                             {rowIssues.map((i) => (
                               <p key={`${i.code}-${i.message}`}>
