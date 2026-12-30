@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Identity,
+    SmallInteger,
     String,
     UniqueConstraint,
     func,
@@ -31,6 +32,11 @@ class Position(Base):
             "asset_class = 'deposit' OR maturity_date IS NULL",
             name="maturity_date_only_on_deposits",
         ),
+        CheckConstraint("return_pct BETWEEN 0 AND 100", name="return_pct_range"),
+        CheckConstraint(
+            "asset_class = 'receivable' OR return_pct = 100",
+            name="return_pct_only_on_receivables",
+        ),
         UniqueConstraint(
             "name",
             "institution",
@@ -51,4 +57,5 @@ class Position(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     comment: Mapped[str | None] = mapped_column(String)
     maturity_date: Mapped[date | None] = mapped_column(Date)
+    return_pct: Mapped[int] = mapped_column(SmallInteger, server_default=text("100"), default=100)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

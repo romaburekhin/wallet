@@ -411,3 +411,17 @@ def test_demo_yuan_deposit_matures_in_the_future(session: Session, today: dt.dat
     matures = dates.pop("Yuan deposit")
     assert dt.date.fromisoformat(matures) > today
     assert set(dates.values()) == {None}  # the savings account is open-ended
+
+
+def test_demo_loan_counts_at_80_percent_in_every_week(session: Session) -> None:
+    assert _seed(session) is True
+
+    shares = {p["name"]: p["return_pct"] for p in _get("/api/positions")}
+    assert shares.pop("Loan to Alex") == 80
+    assert set(shares.values()) == {100}
+    for snapshot in _get("/api/snapshots"):
+        for item in _get(f"/api/snapshots/{snapshot['id']}")["items"]:
+            expected = 80 if item["asset_class"] == "receivable" else 100
+            assert item["return_pct"] == expected, snapshot["date"]
+            exact = Decimal(item["value_ccy"]) * Decimal(item["fx_rate"]) * expected / 100
+            assert abs(Decimal(item["value_base"]) - exact) <= Decimal("0.005")

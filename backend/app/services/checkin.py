@@ -136,6 +136,7 @@ def _item_fields(
     qty: Decimal | None,
     price: Decimal | None,
     value_ccy: Decimal | None,
+    return_pct: int,
     rates: dict[str, Decimal],
     date: dt.date,
     base_ccy: str,
@@ -150,7 +151,7 @@ def _item_fields(
     if abs(computed) >= _MAX_VALUE:
         raise ValidationFailed(f"Value for {position.name} is too large")
     fx_rate = require_rate(rates, ccy, date, base_ccy)
-    value_base = value_base_of(computed, fx_rate)
+    value_base = value_base_of(computed, fx_rate, return_pct)
     if abs(value_base) >= _MAX_VALUE:
         raise ValidationFailed(f"Value for {position.name} is too large in {base_ccy}")
     return {
@@ -161,6 +162,7 @@ def _item_fields(
         "fx_rate": fx_rate,
         "value_ccy": computed,
         "value_base": value_base,
+        "return_pct": return_pct,
     }
 
 
@@ -373,6 +375,7 @@ def create_draft(session: Session, payload: SnapshotCreate, provider: FxRateProv
                 values["qty"],
                 values["price"],
                 values["value_ccy"],
+                position.return_pct,
                 rates,
                 payload.date,
                 base_ccy,
@@ -446,7 +449,7 @@ def update_draft(
             select(SnapshotItem).where(SnapshotItem.snapshot_id == snapshot_id)
         ):
             item.fx_rate = require_rate(rates, item.ccy, new_date, base_ccy)
-            item.value_base = value_base_of(item.value_ccy, item.fx_rate)
+            item.value_base = value_base_of(item.value_ccy, item.fx_rate, item.return_pct)
             if abs(item.value_base) >= _MAX_VALUE:
                 raise ValidationFailed(f"The {item.ccy} rate makes a row too large")
     return snapshot
@@ -533,6 +536,8 @@ def discard_draft(session: Session, snapshot_id: int) -> None:
                     fx_rate=_dec(row["fx_rate"]),
                     value_ccy=_dec(row["value_ccy"]),
                     value_base=_dec(row["value_base"]),
+                    # Revisions written before the share existed lack the key.
+                    return_pct=row.get("return_pct", 100),
                     in_invest_portfolio=_restored_flag(session, row, draft_flags),
                     **_restored_origin(row),
                 )
@@ -572,11 +577,13 @@ def upsert_items(session: Session, snapshot_id: int, rows: Sequence[SnapshotItem
         for row in rows:
             item = existing.get(row.position_id)
             position = positions[row.position_id]
-            # A reopened snapshot keeps the class and currency its row had (a later change to
-            # the position must not rewrite the past); a check-in draft follows the position.
+            # A reopened snapshot keeps the class, currency and return share its row had (a
+            # later change to the position must not rewrite the past); a check-in draft follows
+            # the position.
             keep_row = item is not None and reopened
             asset_class = item.asset_class if keep_row else position.asset_class
             ccy = item.ccy if keep_row else position.ccy
+            return_pct = item.return_pct if keep_row else position.return_pct
             fields = _item_fields(
                 position,
                 asset_class,
@@ -584,6 +591,7 @@ def upsert_items(session: Session, snapshot_id: int, rows: Sequence[SnapshotItem
                 row.qty,
                 row.price,
                 row.value_ccy,
+                return_pct,
                 rates,
                 snapshot.date,
                 base_ccy,
@@ -650,6 +658,7 @@ def serialize_items(items: Sequence[SnapshotItem]) -> list[dict]:
             "fx_rate": text(item.fx_rate),
             "value_ccy": text(item.value_ccy),
             "value_base": text(item.value_base),
+            "return_pct": item.return_pct,
             "in_invest_portfolio": item.in_invest_portfolio,
             "price_origin": item.price_origin.value if item.price_origin else None,
             "price_date": item.price_date.isoformat() if item.price_date else None,
@@ -784,6 +793,6 @@ def _store_rates(
             )
         ):
             item.fx_rate = new_rates[item.ccy]
-            item.value_base = value_base_of(item.value_ccy, item.fx_rate)
+            item.value_base = value_base_of(item.value_ccy, item.fx_rate, item.return_pct)
             if abs(item.value_base) >= _MAX_VALUE:
                 raise ValidationFailed(f"The {item.ccy} rate makes a row too large")

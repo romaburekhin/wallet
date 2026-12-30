@@ -22,6 +22,7 @@ class Item:
     ccy: str
     value_ccy: Decimal
     value_base: Decimal
+    return_pct: int = 100
 
 
 ITEMS = [
@@ -98,10 +99,10 @@ def test_value_ccy_of_requires_price_for_nonzero_qty() -> None:
 
 
 def test_value_base_rounds_half_up_to_kopecks() -> None:
-    assert value_base_of(D("1.005"), D("1")) == D("1.01")
-    assert value_base_of(D("35873"), D("82.83")) == D("2971360.59")
+    assert value_base_of(D("1.005"), D("1"), 100) == D("1.01")
+    assert value_base_of(D("35873"), D("82.83"), 100) == D("2971360.59")
 
 
 def test_value_base_rejects_non_positive_rate() -> None:
     with pytest.raises(ValueError):
-        value_base_of(D("1"), D("0"))
+        value_base_of(D("1"), D("0"), 100)

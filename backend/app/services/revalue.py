@@ -1,4 +1,4 @@
-"""Carry a position's currency change into the open check-in draft.
+"""Edit open draft rows when a position or instrument changes (currency, return share).
 
 A "check-in draft" is a draft without a `snapshot_revisions` row. A reopened final snapshot is
 also a draft but is a record of the past, so it is never touched, nor are final snapshots.
@@ -19,11 +19,43 @@ from app.services.valuation import value_base_of
 _MAX_VALUE = 10**16
 
 
+def lock_open_draft(session: Session) -> Snapshot | None:
+    """The open draft (check-in or reopened), locked FOR UPDATE like every other draft writer.
+
+    Call it before reading any draft row and before locking a position or an instrument: a
+    balance save and a price refresh take the week first, so the other order deadlocks.
+    """
+    is_draft = Snapshot.status == SnapshotStatus.DRAFT
+    while True:
+        draft_id = session.scalar(select(Snapshot.id).where(is_draft))
+        if draft_id is None:
+            return None
+        # No row if the week stopped being a draft while we waited: look again, as another
+        # one may have been reopened meanwhile.
+        draft = session.scalar(
+            select(Snapshot)
+            .where(Snapshot.id == draft_id, is_draft)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if draft is not None:
+            return draft
+
+
 def open_checkin_draft(session: Session) -> Snapshot | None:
     has_revision = select(SnapshotRevision.id).where(SnapshotRevision.snapshot_id == Snapshot.id)
     return session.scalar(
         select(Snapshot).where(Snapshot.status == SnapshotStatus.DRAFT, ~has_revision.exists())
     )
+
+
+def set_row_share(session: Session, item: SnapshotItem, return_pct: int) -> None:
+    """Give a draft row a new return share and revalue it at the row's own rate."""
+    value_base = value_base_of(item.value_ccy, item.fx_rate, return_pct)
+    if abs(value_base) >= _MAX_VALUE:
+        raise ValidationFailed("Value is too large with this chance of return")
+    item.return_pct = return_pct
+    item.value_base = value_base
 
 
 def revalue_draft_rows(session: Session, positions: Collection[Position]) -> None:
@@ -63,7 +95,7 @@ def revalue_draft_rows(session: Session, positions: Collection[Position]) -> Non
         if ccy == item.ccy:
             continue
         fx_rate = require_rate(rates, ccy, draft.date, base_ccy)
-        value_base = value_base_of(item.value_ccy, fx_rate)
+        value_base = value_base_of(item.value_ccy, fx_rate, item.return_pct)
         if abs(value_base) >= _MAX_VALUE:
             raise ValidationFailed(f"Value is too large in {base_ccy} at the {ccy} rate")
         item.ccy = ccy

@@ -1,4 +1,4 @@
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 KOPECK = Decimal("0.01")
 MONEY_SCALE = Decimal("0.0001")
@@ -25,8 +25,14 @@ def value_ccy_of(
     return quantize_money(balance)
 
 
-def value_base_of(value_ccy: Decimal, fx_rate: Decimal) -> Decimal:
-    """Convert to the base currency. Rounding to kopecks happens here and only here."""
+def value_base_of(value_ccy: Decimal, fx_rate: Decimal, return_pct: int) -> Decimal:
+    """`value_ccy x fx_rate x return_pct / 100` in the base currency.
+
+    `return_pct` is the counted share of a receivable and 100 for every other class. The product
+    is exact and rounding to kopecks happens here and only here.
+    """
     if fx_rate <= 0:
         raise ValueError("fx_rate must be positive")
-    return (value_ccy * fx_rate).quantize(KOPECK, rounding=ROUND_HALF_UP)
+    with localcontext() as context:
+        context.prec = 60  # NUMERIC(20,4) x NUMERIC(20,8) x 100 does not fit the default 28
+        return (value_ccy * fx_rate * return_pct / 100).quantize(KOPECK, rounding=ROUND_HALF_UP)

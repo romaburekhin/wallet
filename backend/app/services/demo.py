@@ -119,6 +119,8 @@ class _PositionSpec:
     active: bool = True
     matures_in_days: int | None = None
     """Deposits only: the maturity date, counted from the day of seeding."""
+    return_pct: int = 100
+    """Receivables only: the expected chance of getting the money back."""
 
 
 _POSITIONS: tuple[_PositionSpec, ...] = (
@@ -143,6 +145,7 @@ _POSITIONS: tuple[_PositionSpec, ...] = (
         "RUB",
         counterparty="Alex",
         comment="repaid in instalments",
+        return_pct=80,
     ),
     _PositionSpec("mortgage", "Mortgage", AssetClass.LIABILITY, "RUB", "Large Bank"),
     _PositionSpec("card", "Credit card", AssetClass.LIABILITY, "RUB", "Everyday Bank"),
@@ -394,7 +397,8 @@ def _item(
         ccy=spec.ccy,
         fx_rate=fx_rate,
         value_ccy=value_ccy,
-        value_base=value_base_of(value_ccy, fx_rate),
+        value_base=value_base_of(value_ccy, fx_rate, position.return_pct),
+        return_pct=position.return_pct,
         in_invest_portfolio=position.in_invest_portfolio,
         price_origin=origin if is_security else None,
     )
@@ -432,6 +436,7 @@ def _write_market(session: Session, today: dt.date) -> dict[str, Position]:
             in_invest_portfolio=spec.asset_class in INVEST_CLASSES,
             is_active=spec.active,
             comment=spec.comment,
+            return_pct=spec.return_pct,
             maturity_date=(
                 None
                 if spec.matures_in_days is None
@@ -464,15 +469,17 @@ def _write_weeks(
             return series[key][week]
 
         if week < _FIRST_POSITION_WEEK:
-            per_class: dict[AssetClass, Decimal] = {}
+            per_class: dict[AssetClass, Decimal] = {}  # full amounts in the base currency
+            shares: dict[AssetClass, int] = {}  # one receivable, so one share per class
             invested = Decimal(0)
             for key, spec in specs.items():
                 cell = cell_of(key)
                 if cell is None:
                     continue
                 value = value_base_of(
-                    _value_ccy(spec, cell), require_rate(rates, spec.ccy, date, BASE)
+                    _value_ccy(spec, cell), require_rate(rates, spec.ccy, date, BASE), 100
                 )
+                shares[spec.asset_class] = spec.return_pct
                 per_class[spec.asset_class] = per_class.get(spec.asset_class, Decimal(0)) + value
                 if spec.asset_class in INVEST_CLASSES:
                     invested += value
@@ -493,7 +500,10 @@ def _write_weeks(
                         ccy=BASE,
                         fx_rate=Decimal(1),
                         value_ccy=per_class[asset_class],
-                        value_base=per_class[asset_class],
+                        value_base=value_base_of(
+                            per_class[asset_class], Decimal(1), shares[asset_class]
+                        ),
+                        return_pct=shares[asset_class],
                     )
                 )
             session.add(snapshot)
@@ -521,7 +531,9 @@ def _write_weeks(
             session.add(_item(spec, positions[key], cell, snapshot.id, rates, date, origin))
             if spec.asset_class in INVEST_CLASSES and not is_draft:
                 invested += value_base_of(
-                    _value_ccy(spec, cell), require_rate(rates, spec.ccy, date, BASE)
+                    _value_ccy(spec, cell),
+                    require_rate(rates, spec.ccy, date, BASE),
+                    spec.return_pct,
                 )
         if not is_draft:
             invest_value.append(invested)
